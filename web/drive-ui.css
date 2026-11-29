@@ -279,3 +279,36 @@ html body.guiding :is(#navBar,#driveControls,#navpanel) button > svg{pointer-eve
 #driveHud{display:contents}
 html body.guiding #driveHud #awakeWarning:not([hidden]){position:fixed}
 body.guiding.details-open #driveHud #navpanel{visibility:hidden}
+
+html body.guiding #trafficOffer:not([hidden]){
+ grid-column:1/-1;
+ border-top:1px solid var(--line);
+ margin-top:4px;padding-top:6px;
+}
+#trafficOffer p{margin:0 0 5px;font-size:13px;font-weight:700;line-height:1.25}
+#trafficOffer div{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+html body.guiding #trafficOffer button{
+ min-height:44px;padding:4px 6px;white-space:normal;font-size:12px;
+ color:var(--ink);background:var(--surface-2,#223344);
+}
+html body.guiding #trafficOffer #keepTrafficRoute{border-color:var(--brand,var(--green))}
+@media (orientation:landscape){
+ html body.guiding #trafficOffer:not([hidden]){
+  position:fixed;
+  top:calc(36px + env(safe-area-inset-top,0px));
+  left:calc(clamp(228px,36vw,390px) + env(safe-area-inset-left,0px) + 22px);
+  right:calc(env(safe-area-inset-right,0px) + 14px);
+  max-width:320px;
+  margin:0;padding:8px;
+  border:1px solid var(--line);
+  border-radius:14px;
+  background:var(--surface,#142330);
+  color:var(--ink);
+  box-shadow:0 4px 14px #0003;
+ }
+}
+@media (orientation:landscape) and (max-height:360px){
+ html body.guiding #trafficOffer:not([hidden]){
+  left:calc(max(clamp(228px,36vw,390px),clamp(260px,48vw,310px)) + env(safe-area-inset-left,0px) + 22px);
+ }
+}

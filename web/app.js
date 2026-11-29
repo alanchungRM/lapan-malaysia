@@ -118,6 +118,7 @@ function cleanupNavigation(task){try{const result=task();result?.catch?.(()=>{})
 function releaseGPS(){window.LapanAnalytics?.pauseEngagement?.();gpsGeneration++;const previous=watch;watch=null;clearTimeout(navDeadline);clearInterval(navFreshness);navDeadline=null;navFreshness=null;if(previous!==null)cleanupNavigation(()=>navigator.geolocation?.clearWatch(previous))}
 
 function pauseRoutingRequests(){
+clearTrafficOffer();
 clearTimeout(rerouteRetry);rerouteRetry=null;
 const pendingRoute=rerouteController;rerouteController=null;rerouteBusy=false;
 cleanupNavigation(()=>pendingRoute?.abort());
@@ -214,7 +215,7 @@ shareDirectionReport.onclick=async()=>{
  }
 };
 function showNav(title,message,step,followingStep){if(title==='GPS guidance active')rememberDirection(step,message,routes[selected]);$('exitArrival').classList.toggle('hidden',title!=='You have arrived');const continueButton=$('continueRvTrip');continueButton.hidden=!rvStop||continueButton.disabled;const progress=$('navigationProgress');if(progress&&title==='Finding your location…'){progress.textContent='Finding GPS…';progress.hidden=false}if(progress&&(title==='Location unavailable'||title==='You have arrived'))progress.hidden=true;if(!navView){navView=true;window.requestAnimationFrame?.(()=>map.invalidateSize());}setNavText($('navDestination'),activeDestination()?.[0]||'Your destination');$('navRvTarget').hidden=!rvStop;setNavText($('navRvStopName'),rvStop?.[0]||'');setNavText($('navRvFinalName'),rvStop?chosen.destination[0]:'');$('landscapeRvTarget').hidden=!rvStop;setNavText($('landscapeRvFinal'),rvStop?chosen.destination[0]:'');{const trip=window.LapanETA?.text(routes[selected])||(routes[selected]?duration(routes[selected].duration)+' · '+(routes[selected].distance/1000).toFixed(1)+' km planned':'Route guidance');if(window.LapanDriveUI)window.LapanDriveUI.paintTrip($('navTrip'),trip);else setNavText($('navTrip'),trip)}$('navpanel').dataset.mode=title==='GPS guidance active'?'active':'status';$('navpanel').classList.remove('hidden');if(!document.body.classList.contains('guiding')){document.body.classList.add('guiding');updatePlanningBasemap?.(true)}setNavText(navTitle,title);if(step&&window.LapanDirections?.render)window.LapanDirections.render($('nextturn'),step,message);else setNavText($('nextturn'),message);renderNextTurnPreview(followingStep)}
-function endGuidance(){directionReportSnapshot=latestDirection=previousDirection=null;if(directionReportDialog.open)directionReportDialog.close();const progress=$('navigationProgress');if(progress)progress.hidden=true;
+function endGuidance(){clearTrafficOffer();checkedTrafficJam=null;lastTrafficCheck=0;directionReportSnapshot=latestDirection=previousDirection=null;if(directionReportDialog.open)directionReportDialog.close();const progress=$('navigationProgress');if(progress)progress.hidden=true;
 // Invalidate callbacks and dismiss the driving UI before touching browser APIs.
 window.LapanAnalytics?.endEngagement?.();navResume=null;navBackground=false;navSession++;navView=false;spoken=-1;lastFix=0;navProgress=0;offRouteSince=0;lastGPS=null;
 clearTimeout(rerouteRetry);rerouteRetry=null;rerouteBusy=false;rerouteLast=0;rerouteMisses=0;rerouteFailures=0;
@@ -241,7 +242,7 @@ $('stop').onclick=$('exitArrival').onclick=()=>{
  endGuidance();
  if(routes[selected]&&lines[selected])window.LapanReports?.preview?.(routes[selected],map,lines[selected].getBounds());
 };
-function failNavigation(message,session,title='Location unavailable'){if(session!==navSession)return;cleanupNavigation(()=>window.LapanHazards?.stop());cleanupNavigation(()=>window.LapanReports?.stop());window.LapanAnalytics?.endEngagement?.();navResume=null;navBackground=false;navSession++;releaseGPS();pauseRoutingRequests();cleanupNavigation(()=>window.LapanETA?.stop());window.LapanAwake?.stop();window.LapanVoice?.cancel();showNav(title,message);$('start').disabled=false;$('start').textContent='Retry GPS navigation';}
+function failNavigation(message,session,title='Location unavailable'){if(session!==navSession)return;clearTrafficOffer();cleanupNavigation(()=>window.LapanHazards?.stop());cleanupNavigation(()=>window.LapanReports?.stop());window.LapanAnalytics?.endEngagement?.();navResume=null;navBackground=false;navSession++;releaseGPS();pauseRoutingRequests();cleanupNavigation(()=>window.LapanETA?.stop());window.LapanAwake?.stop();window.LapanVoice?.cancel();showNav(title,message);$('start').disabled=false;$('start').textContent='Retry GPS navigation';}
 function gpsError(error,session){const message=error.code===1?'Please allow Lapan Malaysia to use your location for navigation. Open the location permissions for this site, select Allow, then retry navigation.':error.code===2?'Your device could not find a location. Check Location Services, move to an area with a clearer signal, then retry.':'GPS took too long to respond. Check that location services are on, then retry.';failNavigation(message,session,error.code===1?'Allow location access':undefined)}
 // Distance from the GPS fix to each road segment, rather than only to junctions.
 function nearestRoad(pos,steps){let best={distance:Infinity,index:0};const scale=111320,cos=Math.cos(pos[0]*Math.PI/180);steps.forEach((s,index)=>{const coords=s.geometry?.coordinates||[s.maneuver.location];for(let i=0;i<Math.max(1,coords.length-1);i++){const a=coords[i],b=coords[Math.min(i+1,coords.length-1)],ax=(a[0]-pos[1])*scale*cos,ay=(a[1]-pos[0])*scale,bx=(b[0]-pos[1])*scale*cos,by=(b[1]-pos[0])*scale,dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1))),distance=Math.hypot(ax+t*dx,ay+t*dy);if(distance<best.distance)best={distance,index}}});return best}
@@ -266,10 +267,10 @@ $('start').onclick=()=>{
  });
 };
 function startGuidance(){endGuidance();window.LapanReports?.stopBrowsing?.();window.LapanReports?.stopPreview?.();window.LapanVoice?.unlock();window.LapanSpeed?.preload();const session=navSession;if(!routes[selected]?.legs?.length)return status('Plan a route before starting navigation.');const dest=activeDestination();window.LapanAwake?.start();showNav('Finding your location…','Allow location access when prompted. GPS guidance starts after a location is received.');$('start').disabled=true;$('start').textContent='Finding GPS…';if(!window.isSecureContext)return failNavigation('GPS requires a secure HTTPS connection. Open the published Lapan site and retry.',session);if(!navigator.geolocation)return failNavigation('Location access is unavailable here. Open this site in a browser that supports location and allow access when prompted.',session);cleanupNavigation(()=>window.LapanETA?.start?.(routes[selected]));const steps=routes[selected].legs.flatMap(l=>l.steps);navProgress=0;window.LapanHazards?.start();
-const onFix=p=>{if(session!==navSession||document.visibilityState==='hidden'||navBackground||$('continueRvTrip').disabled)return;const steps=routes[selected].legs.flatMap(l=>l.steps);const fixTime=Number.isFinite(p.timestamp)?p.timestamp:Date.now();if(lastGPS&&(fixTime<lastGPS.time||Number.isFinite(p.timestamp)&&fixTime===lastGPS.time))return;if(Date.now()-fixTime>15000){if(!lastFix)showNav('Waiting for fresh GPS…','The last location is old. Waiting for a current position.');return}const lastFixFirst=!lastFix;lastFix=Date.now();clearTimeout(navDeadline);const pos=[p.coords.latitude,p.coords.longitude];if(!pos.every(Number.isFinite)||pos[0]<0.8||pos[0]>7.6||pos[1]<99||pos[1]>120)return failNavigation('An invalid GPS location was received. Please retry.',session);const accuracy=p.coords.accuracy||0;if(accuracy>100){window.LapanHazards?.hide();window.LapanSpeed?.stop();offRouteSince=0;rerouteMisses=0;showNav('GPS signal is weak','Waiting for a more accurate location. Current accuracy: approximately '+Math.round(accuracy)+' m.');return}lastGPS={p,time:fixTime};window.LapanTheme?.locate(p.coords.latitude,p.coords.longitude);window.LapanAnalytics?.navigation(p);window.LapanAnalytics?.sampleEngagement?.(p);const hotPointer=!!window.LapanVehiclePointer?.enabled();if(userMarker&&!!userMarker._lapanHotFM!==hotPointer){map.removeLayer(userMarker);userMarker=null}if(userMarker?.setLatLng)userMarker.setLatLng(pos);else userMarker=(window.LapanVehiclePointer?.createLeaflet(L,pos)||L.circleMarker(pos,{radius:9,color:'white',fillColor:'#2583c5',fillOpacity:1})).addTo(map);window.LapanDrive?.update(p,routes[selected]);drawRemaining();if(!window.LapanDrive?.isReady()){followLeaflet(pos)}$('start').disabled=true;setNavText($('start'),'Navigation running');if(accuracy>150){showNav('GPS signal is weak','Waiting for a more accurate location. Current accuracy: approximately '+Math.round(accuracy)+' m.');return}cleanupNavigation(()=>window.LapanSpeed?.update(p,routes[selected]));window.LapanHazards?.prepare(p,routes[selected]);window.LapanCameras?.update(p,routes[selected]);window.LapanReports?.update(p,routes[selected]);window.LapanHazards?.update(p,routes[selected]);const road=nearestRoad(pos,steps);
+const onFix=p=>{if(session!==navSession||document.visibilityState==='hidden'||navBackground||$('continueRvTrip').disabled)return;const steps=routes[selected].legs.flatMap(l=>l.steps);const fixTime=Number.isFinite(p.timestamp)?p.timestamp:Date.now();if(lastGPS&&(fixTime<lastGPS.time||Number.isFinite(p.timestamp)&&fixTime===lastGPS.time))return;if(Date.now()-fixTime>15000){if(!lastFix)showNav('Waiting for fresh GPS…','The last location is old. Waiting for a current position.');return}const lastFixFirst=!lastFix;lastFix=Date.now();clearTimeout(navDeadline);const pos=[p.coords.latitude,p.coords.longitude];if(!pos.every(Number.isFinite)||pos[0]<0.8||pos[0]>7.6||pos[1]<99||pos[1]>120)return failNavigation('An invalid GPS location was received. Please retry.',session);const accuracy=p.coords.accuracy||0;if(accuracy>100){clearTrafficOffer();window.LapanHazards?.hide();window.LapanSpeed?.stop();offRouteSince=0;rerouteMisses=0;showNav('GPS signal is weak','Waiting for a more accurate location. Current accuracy: approximately '+Math.round(accuracy)+' m.');return}lastGPS={p,time:fixTime};window.LapanTheme?.locate(p.coords.latitude,p.coords.longitude);window.LapanAnalytics?.navigation(p);window.LapanAnalytics?.sampleEngagement?.(p);const hotPointer=!!window.LapanVehiclePointer?.enabled();if(userMarker&&!!userMarker._lapanHotFM!==hotPointer){map.removeLayer(userMarker);userMarker=null}if(userMarker?.setLatLng)userMarker.setLatLng(pos);else userMarker=(window.LapanVehiclePointer?.createLeaflet(L,pos)||L.circleMarker(pos,{radius:9,color:'white',fillColor:'#2583c5',fillOpacity:1})).addTo(map);window.LapanDrive?.update(p,routes[selected]);drawRemaining();if(!window.LapanDrive?.isReady()){followLeaflet(pos)}$('start').disabled=true;setNavText($('start'),'Navigation running');if(accuracy>150){showNav('GPS signal is weak','Waiting for a more accurate location. Current accuracy: approximately '+Math.round(accuracy)+' m.');return}cleanupNavigation(()=>window.LapanSpeed?.update(p,routes[selected]));window.LapanHazards?.prepare(p,routes[selected]);window.LapanCameras?.update(p,routes[selected]);window.LapanReports?.update(p,routes[selected]);window.LapanHazards?.update(p,routes[selected]);const road=nearestRoad(pos,steps);
 // Use the complete road polyline for off-route detection, including geometry between instructions.
 if(routes[selected].geometry?.coordinates?.length>1)road.distance=nearestRoad(pos,[{geometry:routes[selected].geometry}]).distance;
-if(road.distance>Math.max(40,accuracy*1.5)||rerouteBusy)window.LapanETA?.suspend?.();else window.LapanETA?.update(p,routes[selected]);
+if(road.distance>Math.max(40,accuracy*1.5)||rerouteBusy){clearTrafficOffer();window.LapanETA?.suspend?.()}else window.LapanETA?.update(p,routes[selected]);
 if(road.distance>Math.max(40,accuracy*1.5)){
  if(rerouteBusy){showNav('Replanning…','Finding a new route from your current location.');return}
  if(rerouteRetry)return; // Preserve the real retry reason/countdown instead of overwriting it every GPS fix.
@@ -280,7 +281,7 @@ if(road.distance>Math.max(40,accuracy*1.5)){
  showNav('Checking your route…','Checking the GPS position before changing your route.');$('replan').classList.add('hidden');return
 }if(rerouteBusy){showNav('Replanning…','Finding a new route from your current location.');return}
 if(rerouteRetry){clearTimeout(rerouteRetry);rerouteRetry=null;rerouteFailures=0}
-rerouteMisses=0;offRouteSince=0;$('replan').classList.add('hidden');navProgress=Math.max(navProgress,road.index);const next=Math.min(navProgress+1,steps.length-1),s=steps[next],target=s.maneuver.location,remaining=map.distance(pos,[target[1],target[0]]);if(next===steps.length-1&&remaining<30){cleanupNavigation(()=>window.LapanReports?.stop({keepFix:true}));cleanupNavigation(()=>window.LapanCameras?.stop());window.LapanAnalytics?.endEngagement?.();navResume=null;navBackground=false;navSession++;releaseGPS();cleanupNavigation(()=>window.LapanAwake?.stop());cleanupNavigation(()=>window.LapanHazards?.stop());cleanupNavigation(()=>window.LapanETA?.arrived());cleanupNavigation(()=>window.LapanSpeed?.stop());showNav('You have arrived',rvStop?'You’ve reached your RV stop. Continue when you’re ready to leave.':'Your destination is nearby. End navigation when safely parked.');cleanupNavigation(()=>window.LapanHistory?.remember(dest,'visited'));cleanupNavigation(()=>window.LapanVoice?.speak(rvStop?'You have arrived at your RV stop.':'You have arrived at your destination.'));return}const text=instruction(s);showNav('GPS guidance active',(remaining<1000?Math.round(remaining)+' m':(remaining/1000).toFixed(1)+' km')+' · '+text,s,steps[next+1]);const voiceStage=remaining>500?0:remaining>200?1:remaining>50?2:3,voiceKey=next+':'+voiceStage;if((spoken===-1||spoken.next!==next||voiceStage>spoken.stage)&&$('voice').value!=='off'){const announcement=window.LapanDirections?.prompt?.(s,remaining)||text;if(window.LapanVoice?.instruction(announcement,voiceKey,voiceStage,()=>window.LapanDirections.prompt({...s,ref:'',exits:''},remaining),s))spoken={next,stage:voiceStage}}};
+rerouteMisses=0;offRouteSince=0;$('replan').classList.add('hidden');navProgress=Math.max(navProgress,road.index);const next=Math.min(navProgress+1,steps.length-1),s=steps[next],target=s.maneuver.location,remaining=map.distance(pos,[target[1],target[0]]);if(next===steps.length-1&&remaining<30){clearTrafficOffer();cleanupNavigation(()=>window.LapanReports?.stop({keepFix:true}));cleanupNavigation(()=>window.LapanCameras?.stop());window.LapanAnalytics?.endEngagement?.();navResume=null;navBackground=false;navSession++;releaseGPS();cleanupNavigation(()=>window.LapanAwake?.stop());cleanupNavigation(()=>window.LapanHazards?.stop());cleanupNavigation(()=>window.LapanETA?.arrived());cleanupNavigation(()=>window.LapanSpeed?.stop());showNav('You have arrived',rvStop?'You’ve reached your RV stop. Continue when you’re ready to leave.':'Your destination is nearby. End navigation when safely parked.');cleanupNavigation(()=>window.LapanHistory?.remember(dest,'visited'));cleanupNavigation(()=>window.LapanVoice?.speak(rvStop?'You have arrived at your RV stop.':'You have arrived at your destination.'));return}checkTrafficOffer(pos,accuracy);const text=instruction(s);showNav('GPS guidance active',(remaining<1000?Math.round(remaining)+' m':(remaining/1000).toFixed(1)+' km')+' · '+text,s,steps[next+1]);const voiceStage=remaining>500?0:remaining>200?1:remaining>50?2:3,voiceKey=next+':'+voiceStage;if((spoken===-1||spoken.next!==next||voiceStage>spoken.stage)&&$('voice').value!=='off'){const announcement=window.LapanDirections?.prompt?.(s,remaining)||text;if(window.LapanVoice?.instruction(announcement,voiceKey,voiceStage,()=>window.LapanDirections.prompt({...s,ref:'',exits:''},remaining),s))spoken={next,stage:voiceStage}}};
 function acquireGPS(){releaseGPS();const generation=gpsGeneration;navAcquireAt=Date.now();
 navDeadline=setTimeout(()=>{if(generation!==gpsGeneration||document.visibilityState==='hidden')return;failNavigation('No GPS response yet. Check that location services are on and allow location access for this site, then retry.',session)},18000);
 navigator.geolocation.getCurrentPosition(p=>{if(session!==navSession||generation!==gpsGeneration||document.visibilityState==='hidden')return;onFix(p);if(session!==navSession||navTitle.textContent==='You have arrived')return;watch=navigator.geolocation.watchPosition(p=>{if(generation===gpsGeneration)onFix(p)},e=>{if(generation===gpsGeneration&&document.visibilityState!=='hidden')gpsError(e,session)},{enableHighAccuracy:true,timeout:12000,maximumAge:1000});navFreshness=setInterval(()=>{if(session===navSession&&generation===gpsGeneration&&document.visibilityState!=='hidden'&&!navBackground&&Date.now()-Math.max(lastFix,navAcquireAt)>20000)failNavigation('The GPS signal stopped updating. Retry when your device has a clear signal.',session)},5000)},e=>{if(generation===gpsGeneration&&document.visibilityState!=='hidden')gpsError(e,session)},{enableHighAccuracy:true,timeout:12000,maximumAge:0})}
@@ -297,15 +298,98 @@ document.addEventListener?.('visibilitychange',navigationVisibility);
 window.addEventListener?.('pagehide',()=>{if(navResume&&!navBackground){navBackground=true;cleanupNavigation(()=>window.LapanReports?.stop());releaseGPS();pauseRoutingRequests()}});
 window.addEventListener?.('pageshow',navigationVisibility);
 
+function applyNavigationRoute(pos,newRoutes){
+ clearTrafficOffer();
+chosen.origin=['My location',pos[0],pos[1]];$('origin').value='My location';routes=newRoutes;selected=0;positionFinishFlag(routes[0]);navProgress=0;spoken=-1;lines.forEach(l=>map.removeLayer(l));lines=routes.map(r=>L.geoJSON(r.geometry,{style:{className:'planning-route',color:'var(--planning-selected, #175b48)',weight:7,opacity:1}}).addTo(map));clearRemaining();drawCongestion();window.LapanETA?.setRoute(routes[0],{rerouting:true});if(lastGPS){window.LapanDrive?.update(lastGPS.p,routes[0]);drawRemaining()}window.LapanRouteCosts?.render(routes[0]);$('routeBasis').textContent=window.LapanRouting.label(routes[0]);
+window.LapanRouteWeather?.clear();$('routes').replaceChildren();const card=document.createElement('div');card.className='route active';card.textContent=duration(routes[0].duration)+' · '+(routes[0].distance/1000).toFixed(1)+' km · '+(window.LapanRouteCosts?.label(routes[0])||'Toll estimate unavailable');$('routes').append(card);$('routecount').textContent='1 available';$('steps').replaceChildren();routes[0].legs.flatMap(l=>l.steps).forEach(s=>{const row=document.createElement('div');row.className='step';row.textContent=instruction(s);$('steps').append(row)});
+offRouteSince=0;rerouteFailures=0;showNav('Route updated','Continue along the highlighted route.');window.LapanVoice?.speak('Route updated. Follow the highlighted route.');
+}
+
+const trafficOfferPanel=$('trafficOffer');
+let trafficRequest=null,trafficOffer=null,trafficOfferTimer=null,lastTrafficCheck=0,checkedTrafficJam=null;
+function clearTrafficOffer(){
+ trafficRequest?.abort();
+ trafficRequest=null;
+ trafficOffer=null;
+ clearTimeout(trafficOfferTimer);
+ trafficOfferPanel.hidden=true;
+}
+function trafficOfferApplies(route,session){
+ return navSession===session&&routes[selected]===route&&navResume&&!navBackground&&
+  document.visibilityState!=='hidden'&&!rerouteBusy&&!rerouteRetry&&!$('continueRvTrip').disabled;
+}
+function canAcceptTrafficOffer(offer){
+ if(!offer||!trafficOfferApplies(offer.route,offer.session)||Date.now()-offer.at>=30000||
+   !lastGPS||Date.now()-lastGPS.time>15000)return false;
+ const {latitude,longitude}=lastGPS.p.coords;
+ const pos=[latitude,longitude];
+ return map.distance(pos,offer.pos)<=150&&
+  nearestRoad(pos,[{geometry:offer.alternative.geometry}]).distance<=50;
+}
+$('keepTrafficRoute').onclick=clearTrafficOffer;
+$('useTrafficRoute').onclick=()=>{
+ const offer=trafficOffer;
+ const jam=canAcceptTrafficOffer(offer)&&window.LapanETA?.trafficOpportunity(offer.route);
+ if(jam&&map.distance(offer.point,[jam.point[1],jam.point[0]])<500&&jam.seconds-offer.alternative.duration>=120){
+  window.LapanVoice?.cancel();
+  applyNavigationRoute(offer.pos,[offer.alternative]);
+  rerouteLast=Date.now();
+ }else clearTrafficOffer();
+};
+async function checkTrafficOffer(pos,accuracy){
+ const route=routes[selected],session=navSession,now=Date.now();
+ if(accuracy>50||!trafficOfferApplies(route,session)){clearTrafficOffer();return}
+ if(trafficOffer){
+  if(!canAcceptTrafficOffer(trafficOffer))clearTrafficOffer();
+  return;
+ }
+ if(trafficRequest||now-lastTrafficCheck<5000)return;
+ lastTrafficCheck=now;
+ const jam=window.LapanETA?.trafficOpportunity(route);
+ if(!jam)return;
+ const point=[jam.point[1],jam.point[0]];
+ if(checkedTrafficJam?.route===route&&
+   (now-checkedTrafficJam.at<300000||map.distance(point,checkedTrafficJam.point)<500))return;
+ checkedTrafficJam={route,point,at:now};
+ const controller=new AbortController();
+ trafficRequest=controller;
+ const timeout=setTimeout(()=>controller.abort(),20000);
+ try{
+  const dest=activeDestination();
+  const data=await window.LapanRouting.request([pos[1],pos[0]],[dest[2],dest[1]],true,
+   controller.signal,false,'rerouting',false,route.vehicle||'car',route.avoidTolls===true);
+  if(controller.signal.aborted||!trafficOfferApplies(route,session)||data.source!==route.provider)return;
+  const fresh=window.LapanETA?.trafficOpportunity(route);
+  if(!fresh||map.distance(point,[fresh.point[1],fresh.point[0]])>=500)return;
+  const alternative=data.routes.filter(option=>option.provider===route.provider&&
+   option.geometry?.coordinates?.length>1&&option.legs?.some(leg=>leg.steps?.length)&&
+   Number.isFinite(option.duration)&&option.duration>0&&fresh.seconds-option.duration>=120&&
+   Math.abs(Date.now()-Date.parse(option.trafficCheckedAt))<120000&&
+   nearestRoad(point,[{geometry:option.geometry}]).distance>45)
+   .reduce((best,option)=>!best||option.duration<best.duration?option:best,null);
+  if(!alternative)return;
+  const offer={route,session,alternative,pos,point,at:Date.now()};
+  if(!canAcceptTrafficOffer(offer))return;
+  const vars={km:(fresh.ahead/1000).toFixed(1),minutes:Math.floor((fresh.seconds-alternative.duration)/60)};
+  const template='Heavy traffic {km} km ahead · Save about {minutes} min';
+  const message=window.LapanI18n?.t?.(template,vars)||template.replace(/\{(km|minutes)\}/g,(_,key)=>vars[key]);
+  setNavText($('trafficOfferMessage'),message);
+  trafficOffer=offer;
+  trafficOfferPanel.hidden=false;
+  trafficOfferTimer=setTimeout(clearTrafficOffer,30000);
+ }catch{}finally{
+  clearTimeout(timeout);
+  if(trafficRequest===controller)trafficRequest=null;
+ }
+}
+
 async function rerouteFrom(pos){
-if(!navResume||navBackground||document.visibilityState==='hidden'||rerouteBusy||rerouteRetry||$('continueRvTrip').disabled)return;clearTimeout(rerouteRetry);rerouteRetry=null;rerouteBusy=true;rerouteLast=Date.now();rerouteMisses=0;const token=navSession,dest=activeDestination().slice();
+if(!navResume||navBackground||document.visibilityState==='hidden'||rerouteBusy||rerouteRetry||$('continueRvTrip').disabled)return;clearTimeout(rerouteRetry);rerouteRetry=null;rerouteBusy=true;rerouteLast=Date.now();rerouteMisses=0;clearTrafficOffer();const token=navSession,dest=activeDestination().slice();
 window.LapanETA?.suspend?.();window.LapanVoice?.cancel();showNav('Replanning…','Finding a new route automatically.');$('replan').classList.add('hidden');
 const ctrl=new AbortController();let timeout,timedOut=false;const deadline=new Promise((resolve,reject)=>{timeout=setTimeout(()=>{timedOut=true;ctrl.abort();reject(new Error('Route request timed out.'))},32000)});rerouteController=ctrl;
 try{const data=await Promise.race([window.LapanRouting.request([pos[1],pos[0]],[dest[2],dest[1]],false,ctrl.signal,routes[selected]?.provider==='OSRM','rerouting',false,routes[selected]?.vehicle||'car',routes[selected]?.avoidTolls===true),deadline]);if(token!==navSession||ctrl.signal.aborted||rerouteController!==ctrl||!navResume||navBackground||document.visibilityState==='hidden')return;
 const latest=userMarker?.getLatLng?.();if(latest&&map.distance([latest.lat,latest.lng],pos)>100&&nearestRoad([latest.lat,latest.lng],data.routes[0].legs.flatMap(l=>l.steps)).distance>Math.max(50,(lastGPS?.p.coords.accuracy||0)*1.5)){showNav('Updating from your location…','You have moved beyond the returned route. Updating automatically.');rerouteRetry=setTimeout(()=>{if(!rerouteRetry||token!==navSession)return;rerouteRetry=null;const fresh=userMarker?.getLatLng?.();rerouteFrom(fresh?[fresh.lat,fresh.lng]:[latest.lat,latest.lng])},1000);return}
-chosen.origin=['My location',pos[0],pos[1]];$('origin').value='My location';routes=data.routes;selected=0;positionFinishFlag(routes[0]);navProgress=0;spoken=-1;lines.forEach(l=>map.removeLayer(l));lines=routes.map(r=>L.geoJSON(r.geometry,{style:{className:'planning-route',color:'var(--planning-selected, #175b48)',weight:7,opacity:1}}).addTo(map));clearRemaining();drawCongestion();window.LapanETA?.setRoute(routes[0],{rerouting:true});if(lastGPS){window.LapanDrive?.update(lastGPS.p,routes[0]);drawRemaining()}window.LapanRouteCosts?.render(routes[0]);$('routeBasis').textContent=window.LapanRouting.label(routes[0]);
-window.LapanRouteWeather?.clear();$('routes').replaceChildren();const card=document.createElement('div');card.className='route active';card.textContent=duration(routes[0].duration)+' · '+(routes[0].distance/1000).toFixed(1)+' km · '+(window.LapanRouteCosts?.label(routes[0])||'Toll estimate unavailable');$('routes').append(card);$('routecount').textContent='1 available';$('steps').replaceChildren();routes[0].legs.flatMap(l=>l.steps).forEach(s=>{const row=document.createElement('div');row.className='step';row.textContent=instruction(s);$('steps').append(row)});
-offRouteSince=0;rerouteFailures=0;showNav('Route updated','Continue along the highlighted route.');window.LapanVoice?.speak('Route updated. Follow the highlighted route.');
+applyNavigationRoute(pos,data.routes);
 }catch(e){if(token!==navSession||rerouteController!==ctrl||!navResume||navBackground||document.visibilityState==='hidden'||ctrl.signal.aborted&&!timedOut)return;rerouteFailures++;const retryMs=Math.max(Math.min(60000,10000*2**Math.min(3,rerouteFailures-1)),Math.min(300000,Number(e.retryAfterMs)||0));showNav('Retrying live route…',e.message+' Retrying automatically in '+Math.ceil(retryMs/1000)+' seconds.');rerouteRetry=setTimeout(()=>{if(!rerouteRetry||token!==navSession)return;rerouteRetry=null;const current=userMarker?.getLatLng?.();rerouteFrom(current?[current.lat,current.lng]:pos)},retryMs)}finally{clearTimeout(timeout);if(rerouteController===ctrl){rerouteController=null;if(token===navSession)rerouteBusy=false}}
 }
 $('basicRoute').onclick=()=>{allowBasicRoute=true;$('plan').onclick()};
