@@ -13,6 +13,7 @@ Fuel cost estimates and easier RV campsite search
 
 ### Improved
 
+- In portrait navigation, the vehicle pointer sits closer to the arrival card so more of the route ahead is visible in 2D and 3D.
 - Search the RV campsite directory by name under any stay filter, even when GPS is unavailable. Listings are sorted by state and campsite name.
 - Find more Malaysian campsites and public beach stops, with clearer stay filters, parking guidance and tappable contact numbers where available.
 - Planner section labels are more consistent, and Recent locations and Quick stops use the active theme accent.

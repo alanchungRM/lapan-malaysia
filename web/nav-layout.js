@@ -10,8 +10,15 @@
  let queued=false;
 
  window.LapanNavLayout={cameraOffset(mapBox){
-  if(!landscape.matches||!document.body.classList.contains('guiding'))return null;
-  const left=Math.max(footer.getBoundingClientRect().right,turn.getBoundingClientRect().right,mapBox.left);
+  if(!document.body.classList.contains('guiding'))return null;
+  const footerBox=footer.getBoundingClientRect();
+  if(!landscape.matches){
+   const preferredY=mapBox.top+mapBox.height*.8;
+   // Leave room for the pointer and its halo above the arrival card.
+   const pointerY=footerBox.height?Math.min(preferredY,footerBox.top-44):preferredY;
+   return [0,pointerY-mapBox.top-mapBox.height/2];
+  }
+  const left=Math.max(footerBox.right,turn.getBoundingClientRect().right,mapBox.left);
   const railBox=rail.getBoundingClientRect(),controlsBox=controls.getBoundingClientRect();
   const right=Math.min(mapBox.right,controlsBox.width?controlsBox.left-8:mapBox.right-16,
    railBox.width&&!rail.hasAttribute('data-no-room')?railBox.left-8:mapBox.right);
@@ -60,8 +67,39 @@
   clearTimeout(settle.timer);
   settle.timer=setTimeout(schedule,250);
  }
- landscape.addEventListener?.('change',settle);
- window.addEventListener('orientationchange',settle);
+ // Never let a gesture started on the old layout activate a control in the new one.
+ let rotation=0,tap=null;
+ function startRotation(){
+  if(document.body.classList.contains('guiding')){
+   rotation++;
+   const report=document.getElementById('reportDialog');
+   if(report?.open)report.close();
+  }
+  settle();
+ }
+ const controlAt=target=>target?.closest?.('button, a[href], input, select, textarea, label, summary, [role="button"]');
+ window.addEventListener('pointerdown',event=>{
+  if(!event.isPrimary)return;
+  tap=null;
+  if(!document.body.classList.contains('guiding')||event.pointerType==='mouse')return;
+  tap={id:event.pointerId,rotation,control:controlAt(event.target)};
+ },true);
+ window.addEventListener('pointercancel',event=>{
+  if(tap?.id===event.pointerId)tap=null;
+ },true);
+ window.addEventListener('click',event=>{
+  if(!rotation||!document.body.classList.contains('guiding')||event.detail===0||event.pointerType==='mouse')return;
+  const hit=controlAt(document.elementFromPoint(event.clientX,event.clientY));
+  const target=controlAt(event.target);
+  const started=tap;
+  tap=null;
+  if((target||hit)&&(target!==hit||started?.rotation!==rotation||started.control!==target)){
+   event.preventDefault();
+   event.stopImmediatePropagation();
+  }
+ },true);
+ landscape.addEventListener?.('change',startRotation);
+ window.addEventListener('orientationchange',startRotation);
  window.addEventListener('resize',settle);
  window.visualViewport?.addEventListener('resize',schedule);
  window.visualViewport?.addEventListener('scroll',schedule);

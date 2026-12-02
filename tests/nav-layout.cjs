@@ -25,12 +25,14 @@ const hud={
  showPopover(){assert.fail('the HUD must not enter the browser top layer')},
  insertBefore(node,before){assert.equal(before,null);node.parentNode=this;hudMounts++},
 };
-const elements={driveHud:hud,driveMore:tray,navBar:footer,navpanel:turn,routeRail:rail,driveControls:controls};
+const reportDialog={open:false,close(){this.open=false}};
+const elements={reportDialog,driveHud:hud,driveMore:tray,navBar:footer,navpanel:turn,routeRail:rail,driveControls:controls};
 const events={};
 let observer, guidance, guiding=false;
 const body={classList:{contains:()=>guiding},insertBefore(node,before){node.parentNode=this;assert.equal(before,null)}};
 footer.parentNode=body;
-const document={documentElement:root,body,getElementById:id=>elements[id]};
+let hit;
+const document={elementFromPoint:()=>hit,documentElement:root,body,getElementById:id=>elements[id]};
 const browser={ResizeObserver:true,addEventListener:(event,fn)=>{events[event]=fn}};
 vm.runInNewContext(readFileSync('web/nav-layout.js','utf8'),{
  document,setTimeout:()=>1,clearTimeout(){},matchMedia:()=>orientation,requestAnimationFrame:fn=>callbacks.push(fn),
@@ -53,7 +55,13 @@ measure();
 assert.equal(attrs.has('data-no-room'),true,'hide the rail if both cards occupy the available space');
 
 const mapBox={left:0,right:900,width:900,height:400};
-assert.equal(browser.LapanNavLayout.cameraOffset(mapBox),null,'portrait retains the existing camera');
+const portraitMap={left:0,top:52,right:411,width:411,height:768};
+const portraitOffset=()=>Array.from(browser.LapanNavLayout.cameraOffset(portraitMap));
+assert.deepEqual(portraitOffset(),[0,222],'portrait leaves clearance above the arrival card');
+footer.getBoundingClientRect=()=>({left:12,right:399,top:590,width:387,height:170});
+assert.deepEqual(portraitOffset(),[0,110],'a taller arrival card moves the pointer up');
+footer.getBoundingClientRect=()=>({left:12,right:399,top:760,width:387,height:48});
+assert.ok(Math.abs(portraitOffset()[1]-230.4)<.01,'portrait caps the pointer position at 80% of map height');
 orientation.matches=true;
 root.clientHeight=400;
 rail.getBoundingClientRect=()=>({left:710,right:767,width:57});
@@ -87,6 +95,26 @@ assert.equal(attrs.has('data-no-room'),false);
 assert.equal(hudMounts,3,'the same controls stay mounted across both rotations and the landscape action');
 assert.equal(controls.parentNode,hud);
 assert.equal(footer.parentNode,hud);
+const reportButton={closest:()=>reportButton};
+const endButton={closest:()=>endButton};
+const down=target=>events.pointerdown({target,isPrimary:true,pointerType:'touch',pointerId:1});
+function click(target,detail=1){
+ let blocked=false;
+ events.click({target,detail,pointerType:'touch',preventDefault(){blocked=true},stopImmediatePropagation(){}});
+ return blocked;
+}
+reportDialog.open=true;
+hit=reportButton;
+down(reportButton);
+events.orientationchange();
+assert.equal(reportDialog.open,false,'rotation dismisses a pending road report');
+assert.equal(click(reportButton),true,'a pre-rotation touch cannot activate a post-rotation control');
+down(endButton);
+assert.equal(click(endButton),true,'ignore a stale target when the tap hits another control');
+hit=endButton;
+down(endButton);
+assert.equal(click(endButton),false,'the first fresh touch can activate its current target');
+assert.equal(click(endButton,0),false,'keyboard activation continues to work');
 guiding=false;
 guidance();
 measure();
