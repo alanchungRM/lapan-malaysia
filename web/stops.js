@@ -4,9 +4,12 @@ const dialog = $('stopsDialog');
 const categories = document.querySelectorAll('[data-stop]');
 const rvFilters = document.querySelectorAll('[data-rv-use]');
 const labels = {petrol:'Petrol stations', rest:'R&R stops', shopping:'Shopping centres', prayer:'Masjid / Surau', rv:'RV stops'};
+const campsiteName = $('rvCampsiteName');
+let renderCampsiteMatches;
 let generation = 0, controller, kind, rvUse = 'all', busy = false, asDestination = false;
 const savedCampsitesKey = 'lapan-saved-campsites';
 const offlineView = 'saved-rv';
+const publicPlaceNote = 'Public place · Check posted parking and overnight rules.';
 
 function savedCampsites(){
  const items=JSON.parse(localStorage.getItem(savedCampsitesKey)||'[]');
@@ -48,18 +51,16 @@ function showSavedCampsites(){
   address.textContent=item.address;
   const label=document.createElement('small');
   const hasEntrance=Number.isFinite(item.entranceLat)&&Number.isFinite(item.entranceLon);
-  label.textContent=hasEntrance?'Entrance coordinates':'Campsite coordinates';
+  label.textContent=hasEntrance?'Entrance coordinates':item.publicPlace?'Location coordinates':'Campsite coordinates';
   const coords=document.createElement('small');
   coords.className='saved-campsite-coordinates';
   coords.textContent=(hasEntrance?item.entranceLat:item.lat).toFixed(6)+', '+(hasEntrance?item.entranceLon:item.lon).toFixed(6);
   const note=document.createElement('small');
-  note.textContent=item.accessNotes||'Access notes unavailable. Confirm the entrance with the campsite.';
+  note.textContent=item.publicPlace ? publicPlaceNote : item.accessNotes||'Access notes unavailable. Confirm the entrance with the campsite.';
   details.append(name,address,label,coords,note);
-  if(/^\+?[\d -]{5,24}$/.test(item.phone||'')){
+  const call=campsiteContactLink(item.phone);
+  if(call){
    const contact=document.createElement('small');
-   const call=document.createElement('a');
-   call.href='tel:'+item.phone;
-   call.textContent=item.phone;
    contact.append(call);
    details.append(contact);
   }
@@ -88,10 +89,10 @@ function campsiteSaveButton(item){
  try{if(savedCampsites().some(saved=>saved.id===item.id))markSaved()}catch{}
  save.onclick=()=>{
   if(!window.LapanStopsContext.allowsRv()||!item.id?.startsWith('rv/'))return;
-  const {id,name,address,lat,lon,phone,entranceLat,entranceLon,accessNotes}=item;
+  const {id,name,address,lat,lon,phone,entranceLat,entranceLon,accessNotes,publicPlace}=item;
   try{
    const items=savedCampsites().filter(saved=>saved.id!==id);
-   items.push({id,name,address,lat,lon,phone,entranceLat,entranceLon,accessNotes});
+   items.push({id,name,address,lat,lon,phone,entranceLat,entranceLon,accessNotes,publicPlace});
    localStorage.setItem(savedCampsitesKey,JSON.stringify(items));
   }catch{message('Could not save this campsite on this device.');return}
   markSaved();
@@ -105,6 +106,8 @@ function open(){
 
 function cancelSearch(){
  generation++;
+ renderCampsiteMatches = undefined;
+ $('rvStayBreakdown').hidden=true;
  controller?.abort();
 }
 
@@ -149,6 +152,17 @@ function message(text){
  $('stopsStatus').textContent = text;
 }
 
+function campsiteContactLink(phone){
+ if(typeof phone!=='string')return null;
+ const label=phone.trim();
+ const number=label.replace(/[ -]/g,'');
+ if(!/^\+?\d{5,15}$/.test(number))return null;
+ const call=document.createElement('a');
+ call.href='tel:'+number;
+ call.textContent='Contact: '+label;
+ return call;
+}
+
 function rvDetails(item){
  const facilities = document.createElement('small');
  for(const [index, facility] of item.facilities.entries()){
@@ -158,15 +172,14 @@ function rvDetails(item){
   facilities.append(label);
  }
  const links = document.createElement('small');
- const call = document.createElement('a');
- call.href = 'tel:' + item.phone;
- call.textContent = 'Call campsite';
+ const call = campsiteContactLink(item.phone);
  const source = document.createElement('a');
  source.href = item.sourceUrl;
  source.target = '_blank';
  source.rel = 'noopener';
  source.textContent = 'Listing source';
- links.append(call, ' · ', source);
+ if(call) links.append(call, ' · ');
+ links.append(source);
  const date = document.createElement('small');
  date.textContent = 'Source reviewed: ' + item.reviewedOn;
  return item.facilities.length ? [facilities, links, date] : [links, date];
@@ -181,12 +194,13 @@ function renderStop(item, origin, isRv, picker){
  const go = document.createElement('button');
  name.textContent = item.name;
  const distance = item.distance < 1000 ? item.distance + ' m' : (item.distance / 1000).toFixed(1) + ' km';
- const proximity=distance+' away';
+ const proximity=item.distance == null ? '' : distance+' away';
  meta.textContent = [proximity,item.address].filter(Boolean).join(' · ');
  text.append(name, meta);
  if(isRv){
   const use = document.createElement('small');
-  use.textContent = item.uses.map(value => value === 'day' ? 'Day Rest' : 'Overnight Stay').join(' · ');
+  use.textContent = item.publicPlace ? publicPlaceNote :
+   item.uses.map(value => value === 'day' ? 'Day Rest' : 'Overnight Stay').join(' · ') || 'Confirm stay options with campsite';
   text.append(use, ...rvDetails(item));
  }
  go.type = 'button';
@@ -234,6 +248,7 @@ async function search(category, use = rvUse, forDestination = false){
  $('rvGpsStatus').hidden=true;
  updateRvConnectionStatus();
  $('rvOptions').hidden = !isRv;
+ $('rvCampsiteSearch').hidden = !forDestination;
  $('quickStopCategories').hidden=forDestination;
  $('stopsSourceCredit').hidden = isRv;
  $('prayerNotice').hidden = category !== 'prayer';
@@ -252,19 +267,46 @@ async function search(category, use = rvUse, forDestination = false){
  try{
   if(isRv&&navigator.onLine===false)throw Error('Open Saved campsites to view your offline details.');
   const picker=forDestination?context.rvDestinationPicker():null;
-  const origin=await context.location({requireGps:isRv});
+  const origin=await context.location({requireGps:isRv}).catch(error=>{
+   if(!forDestination)throw error;
+   return null;
+  });
   if(token !== generation) return;
-  $('rvGpsStatus').hidden=!isRv||!(origin.accuracy>100);
+  $('rvGpsStatus').hidden=!isRv||!(origin?.accuracy>100);
   message(isRv?'Finding RV campsites…':'Finding ' + labels[category].toLowerCase() + ' near ' + origin.label + '…');
-  const query=new URLSearchParams({kind:category,lat:origin.lat,lon:origin.lon});
+  const query=new URLSearchParams({kind:category});
+  if(origin){
+   query.set('lat',origin.lat);
+   query.set('lon',origin.lon);
+  }
   if(isRv) query.set('use', use);
   const response = await fetch('/api/nearby?' + query, {signal:controller.signal});
   const data = await response.json();
   if(token !== generation) return;
   if(!response.ok) throw Error(data.error || 'Search unavailable. Please try again.');
+  if(isRv&&data.stayCounts){
+   const {dayOnly,overnightOnly,both,unconfirmed,publicPlaces}=data.stayCounts;
+   const total=dayOnly+overnightOnly+both+unconfirmed+publicPlaces;
+   const breakdown=$('rvStayBreakdown');
+   breakdown.textContent='All '+total+' stops: '+dayOnly+' day only · '+overnightOnly+' overnight only · '+both+' in both filters · '+unconfirmed+' to confirm · '+publicPlaces+' public places';
+   breakdown.hidden=false;
+  }
+  if(forDestination){
+   renderCampsiteMatches=()=>{
+    const normalize=window.LapanPlaces.normalize;
+    const name=normalize(campsiteName.value);
+    const matches=data.items.filter(item=>!name||normalize(item.name).includes(name));
+    $('stopsResults').replaceChildren();
+    message(matches.length ? matches.length+' RV stops in Malaysia · by state, then name' :
+     name ? 'No campsites match this name.' : 'No listed RV stops match this filter.');
+    for(const item of matches) renderStop(item,origin,true,picker);
+   };
+   renderCampsiteMatches();
+   return;
+  }
   if(!isRv) setSource(data.source);
   if(isRv){
-   message(data.items.length ? data.items.length+' RV stops in Malaysia · closest first' : 'No listed RV stops match this filter.');
+   message(data.items.length ? data.items.length+' RV stops in Malaysia · by state, then name' : 'No listed RV stops match this filter.');
   }else message(data.items.length ? data.items.length + ' places near ' + origin.label + ' · closest first'
    : 'No mapped places found within ' + data.radius / 1000 + ' km. Try another category.');
   for(const item of data.items) renderStop(item, origin, isRv, picker);
@@ -294,7 +336,11 @@ $('clearSavedCampsites').onclick=()=>{
 };
 window.addEventListener('online',updateRvConnectionStatus);
 window.addEventListener('offline',updateRvConnectionStatus);
-$('findRvDestination').onclick=()=>search('rv',rvUse,true);
+campsiteName.oninput=()=>renderCampsiteMatches?.();
+$('findRvDestination').onclick=()=>{
+ campsiteName.value='';
+ return search('rv',rvUse,true);
+};
 categories.forEach(button => button.onclick = () => search(button.dataset.stop));
 rvFilters.forEach(button => button.onclick = () => search('rv', button.dataset.rvUse, asDestination));
 $('retryStops').onclick = () => { if(kind) search(kind, rvUse, asDestination); };

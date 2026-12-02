@@ -48,10 +48,22 @@ if(!browseRv&&(!spec||!u.searchParams.has('lat')||!u.searchParams.has('lon')||!N
 if(kind==='rv'){
  const use=u.searchParams.get('use')??'all';
  if(!['all','day','overnight'].includes(use))return json({error:'Choose All RV stops, Day Rest or Overnight Stay.'},400);
+ // RV directory addresses end with the Malaysian state or federal territory.
+ const state=place=>place.address.split(',').at(-1).trim();
  const items=rvStops.filter(place=>use==='all'||place.uses.includes(use))
   .map(place=>({...place,distance:browseRv?null:Math.round(stopDistance([lat,lon],[place.lat,place.lon]))}))
-  .sort(browseRv?(a,b)=>a.name.localeCompare(b.name):(a,b)=>a.distance-b.distance);
- return json({items,kind});
+  .sort((a,b)=>state(a).localeCompare(state(b),'en-MY')||a.name.localeCompare(b.name,'en-MY'));
+ const stayCounts={dayOnly:0,overnightOnly:0,both:0,unconfirmed:0,publicPlaces:0};
+ for(const place of rvStops){
+  if(place.publicPlace){
+   stayCounts.publicPlaces++;
+   continue;
+  }
+  const day=place.uses.includes('day'), overnight=place.uses.includes('overnight');
+  const category=day&&overnight?'both':day?'dayOnly':overnight?'overnightOnly':'unconfirmed';
+  stayCounts[category]++;
+ }
+ return json({items,kind,stayCounts});
 }
 // Prayer locations use a packaged Malaysia OSM snapshot, never a paid search or public API per visitor.
 if(kind==='prayer'){

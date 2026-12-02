@@ -29,9 +29,9 @@ function pointAlong(points,meters){
 }
 // A provider can label the entrance to a median crossover as a fork or turn.
 // Require a tight reversal onto the same road before overriding that guidance.
-function reversesOnSameRoad(previous,step){
+function reversesOnSameRoad(previous,step,next){
  const maneuver=step.maneuver;
- if(!['fork','turn','continue'].includes(maneuver?.type)||!/\b(left|right)$/.test(maneuver.modifier)||step.exits||!sameRoad(previous,step))return false;
+ if(!['fork','turn','continue'].includes(maneuver?.type)||!/\b(left|right)$/.test(maneuver.modifier)||step.exits)return false;
  const incoming=previous.geometry?.coordinates,outgoing=step.geometry?.coordinates;
  if(!Array.isArray(incoming)||incoming.length<2||!Array.isArray(outgoing)||outgoing.length<2)return false;
  const [lon,lat]=outgoing[0],scale=111320,lonScale=scale*Math.cos(lat*Math.PI/180);
@@ -40,6 +40,14 @@ function reversesOnSameRoad(previous,step){
  const pulauIndah=lon>=101.4196&&lon<=101.42002&&lat>=2.98338&&lat<=2.98381&&
   [previous,step].every(part=>roadRefs(part.ref).includes('181')||
     /^(lebuhraya pulau indah|pulau indah expressway)$/.test(roadName(part.name)));
+ // Owner-confirmed northbound U-turn at the Delima / Bayu Impian 2 signal.
+ const delima=lon>=101.45075&&lon<=101.45088&&lat>=2.97462&&lat<=2.97485;
+ const matchesRoad=pulauIndah||sameRoad(previous,step);
+ if(!delima&&!matchesRoad)return false;
+ const returnLane=next?.geometry?.coordinates;
+ const split=delima&&next&&!next.exits&&['fork','turn','continue','merge'].includes(next.maneuver?.type)&&
+  Array.isArray(returnLane)&&returnLane.length>1&&
+  returnLane[0][0]===outgoing.at(-1)[0]&&returnLane[0][1]===outgoing.at(-1)[1];
  const maxSide=pulauIndah?55:48,maxStart=pulauIndah?85:60;
  const local=([x,y])=>[(x-lon)*lonScale,(y-lat)*scale];
  const approach=[];
@@ -54,19 +62,27 @@ function reversesOnSameRoad(previous,step){
  if(!before)return false;
  const dx=approach[0][0]-before[0],dy=approach[0][1]-before[1],chord=Math.hypot(dx,dy);
  if(chord<17)return false;
+ const delimaApproach=delima&&dy/chord>.8;
+ if(!delimaApproach&&!matchesRoad)return false;
  const forward=([x,y])=>(x*dx+y*dy)/chord,side=([x,y])=>(y*dx-x*dy)/chord;
  const path=[];
  length=0;
- for(const coordinate of outgoing){
-  const point=local(coordinate),last=path.at(-1);
-  if(last)length+=Math.hypot(point[0]-last[0],point[1]-last[1]);
-  path.push(point);
+ for(const points of split?[outgoing,returnLane]:[outgoing]){
+  for(const coordinate of points){
+   const point=local(coordinate),last=path.at(-1);
+   if(last)length+=Math.hypot(point[0]-last[0],point[1]-last[1]);
+   path.push(point);
+   if(length>=maxStart+25)break;
+  }
   if(length>=maxStart+25)break;
  }
  for(let start=0;start<=maxStart;start+=5){
   const a=pointAlong(path,start),b=pointAlong(path,start+25);
   if(!a||!b||forward(a)>25||Math.abs(side(a))>maxSide)break;
-  if(forward(b)-forward(a)<=-22&&Math.abs(side(b)-side(a))<=10&&Math.abs(side(b))<=maxSide)return true;
+  if(forward(b)-forward(a)<=-22&&Math.abs(side(b)-side(a))<=10&&Math.abs(side(b))<=maxSide){
+   if(delimaApproach&&side(b)>=-28&&side(b)<=-5&&lat+a[1]/scale<2.97490&&lon+b[0]/lonScale>=101.45088)return true;
+   if(matchesRoad)return true;
+  }
  }
  return false;
 }
@@ -75,7 +91,7 @@ function correctUTurns(route){
   const steps=leg.steps||[];
   for(let i=1;i<steps.length;i++){
    const step=steps[i];
-   if(reversesOnSameRoad(steps[i-1],step)){
+   if(reversesOnSameRoad(steps[i-1],step,steps[i+1])){
     step.maneuver={...step.maneuver,type:'turn',modifier:'uturn'};
     step.instruction='';
    }

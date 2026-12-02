@@ -16,7 +16,6 @@ Nationwide POI coverage and the 878,679-listing total were incorporated into the
 
 - Document contributor-owned POI hosting and keep deployment-specific account and origin settings out of public source.
 
-- Add the official Lapan Malaysia Facebook link above the version and release history.
 
 - Preserve production homepage and changelog indexability with canonical URLs, crawlable robots and sitemap, and SEO regression checks.
 - Show report confirmation within 300 m with a visible 15-second countdown and automatic dismissal.

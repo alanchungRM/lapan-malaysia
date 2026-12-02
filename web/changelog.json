@@ -1,5 +1,30 @@
 [
   {
+    "version": "1.0.48",
+    "date": "2026-12-02",
+    "title": "Fuel cost estimates and easier RV campsite search",
+    "changes": {
+      "Added": [
+        "See estimated fuel cost and litres for Car, Motorcycle and RV routes. Fuel settings under More options lets you set your fuel economy and use Malaysia’s published fuel price or enter your own. New profiles default to RON95 (BUDI95). For direct trips, the round-trip budget calculates a separate return route.",
+        "Get an optional faster-route suggestion when live traffic shows severe congestion ahead."
+      ],
+      "Improved": [
+        "Search the RV campsite directory by name under any stay filter, even when GPS is unavailable. Listings are sorted by state and campsite name.",
+        "Find more Malaysian campsites and public beach stops, with clearer stay filters, parking guidance and tappable contact numbers where available.",
+        "Planner section labels are more consistent, and Recent locations and Quick stops use the active theme accent.",
+        "Find the official Lapan Malaysia Facebook page above the release history."
+      ],
+      "Fixed": [
+        "Landscape warnings stay below the next manoeuvre. Screen rotation cancels taps in progress and clears unfinished road reports.",
+        "Corrected a destination pin in expanded place search."
+      ]
+    },
+    "notes": [
+      "Fuel price data comes from Malaysia’s official open data portal (data.gov.my). Estimates use the selected route distance and your saved fuel economy."
+    ],
+    "commits": []
+  },
+  {
     "version": "1.0.47",
     "date": "2026-11-27",
     "title": "RV campsite finder and more reliable navigation",
@@ -63,7 +88,9 @@
       "Added": [
         "Tap the star in the route planner to choose Classic, Adaptive, or the new GTA Sunset skin. Lapan remembers your choice in this browser.",
         "GTA Sunset brings a plum map, coral route lines in 2D and 3D, high-contrast turn panels, and sunset-gradient accents to Lapan.",
-        "While navigating with GTA Sunset and background music available, tap the music button below Share to turn it off or back on."
+        "GTA Sunset plays looping background music at 30% volume by default. Adjust the volume or turn the music off in Voice & sound.",
+        "While navigating with GTA Sunset, tap the music button below Share to turn background music off or back on.",
+        "See rain and thunderstorms on the planning map in Classic, Adaptive and GTA Sunset. Shaded areas use MET Malaysia forecasts, and an amber outline marks active warnings."
       ]
     },
     "notes": [],
@@ -78,6 +105,7 @@
         "See today’s forecast near your destination and active weather warnings that affect areas along your planned route. An amber card below the ETA shows the affected areas and when the warning expires. Those areas are also highlighted on the map.",
         "Open JPS Public InfoBanjir from the route preview to check official flood information.",
         "Choose Yasmin, a female Bahasa Melayu voice for turn-by-turn guidance and road alerts. Open Voice & sound to try it.",
+        "Paste a Google Maps or Waze share link directly into the destination field, then confirm the pin before getting directions.",
         "The 2D route preview shows active community reports as icons for each report type. Tap an icon to see what was reported and how long ago. Community reports are shown for awareness and do not change the route or ETA.",
         "A checkered finish flag marks the end of your selected route in the map preview and during navigation.",
         "Report heavy or standstill traffic anonymously. Affected segments appear in dashed orange or red in the route preview and during navigation. Traffic reports expire after 30 minutes."

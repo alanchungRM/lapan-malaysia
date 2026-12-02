@@ -8,7 +8,26 @@ function drawGL(){if(!gl)return;const visible=view(gl),ids=new Set(visible.map(x
 function refresh(){drawLeaf();drawGL()}
 root.LapanSignals={attachLeaflet(map){leaf=map;map.on('moveend zoomend',drawLeaf);drawLeaf()},attachGL(map){if(gl!==map){clear(gmarks,m=>m.remove());gl=map;map.on('moveend',drawGL)}drawGL()},refresh};
 $('showSignals').checked=enabled;$('showSignals').onchange=()=>{enabled=$('showSignals').checked;try{localStorage.setItem('lapan-signals',enabled?'on':'off')}catch{}refresh()};
-// Field-reported signal at the Persiaran Delima / Persiaran Bayu Impian 2 junction.
-const localSignals=[[101.45087,2.974734]];
-fetch('/signals.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{points=[...d.points,...localSignals.filter(([lng,lat])=>!d.points.some(([x,y])=>Math.hypot(x-lng,y-lat)<.00016))];loaded=true;$('signalInfo').textContent='Mapped locations only · zoom in to see icons. No live red/green status. Data: '+(d.dataThrough||'date unavailable').slice(0,10)+'. Coverage may be incomplete.';refresh()}).catch(()=>{$('signalInfo').textContent='Traffic-light locations could not load. Refresh to retry.'});
+// Approximate marker positions from the annotated junction screenshot, in [longitude, latitude].
+const delimaSignalPositions=[
+ [101.45080,2.97485], // Northwest
+ [101.45092,2.97486], // Northeast
+ [101.45081,2.97468], // Southwest
+];
+// Jalan Pandamaran / Jalan Johan Setia at Jalan Bayu Laut, Kota Bayuemas.
+const bayuLautSignalPositions=[
+ [101.45077,2.97919], // Northwest
+ [101.45090,2.97919], // Northeast
+ [101.45077,2.97907], // Southwest
+ [101.45090,2.97907], // Southeast
+];
+function signalPositions(points){
+ // Replace any bundled marker in the junction footprint, including the old central pin.
+ const otherSignals=points.filter(([lng,lat])=>!(
+  (lng>=101.45068&&lng<=101.45106&&lat>=2.97465&&lat<=2.97490)||
+  (lng>=101.45068&&lng<=101.45100&&lat>=2.97903&&lat<=2.97938)
+ ));
+ return [...otherSignals,...delimaSignalPositions,...bayuLautSignalPositions];
+}
+fetch('/signals.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{points=signalPositions(d.points);loaded=true;$('signalInfo').textContent='Mapped locations only · zoom in to see icons. No live red/green status. Data: '+(d.dataThrough||'date unavailable').slice(0,10)+'. Coverage may be incomplete.';refresh()}).catch(()=>{$('signalInfo').textContent='Traffic-light locations could not load. Refresh to retry.'});
 })(window);

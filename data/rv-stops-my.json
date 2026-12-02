@@ -6,7 +6,8 @@
     "lon": 101.8882915,
     "address": "Hulu Langat, Selangor",
     "uses": [
-      "day"
+      "day",
+      "overnight"
     ],
     "facilities": [
       "Toilets",
@@ -15,7 +16,7 @@
     ],
     "phone": "+601128557691",
     "sourceUrl": "https://malaysiacamping.com/listing/d-sungai-lui-campsite/",
-    "reviewedOn": "2026-11-25"
+    "reviewedOn": "2026-11-30"
   },
   {
     "id": "rv/seafarer",
@@ -58,7 +59,7 @@
     "name": "D’nest Dungun Escapade Resort",
     "lat": 4.7782615,
     "lon": 103.3939506,
-    "address": "Dungun, Terengganu",
+    "address": "Kampung Pulau Serai, Kuala Dungun, Terengganu",
     "uses": [
       "overnight"
     ],
@@ -69,7 +70,7 @@
     ],
     "phone": "+60199316130",
     "sourceUrl": "https://malaysiacamping.com/listing/dnest-dungun-escapade-resort/",
-    "reviewedOn": "2026-11-25"
+    "reviewedOn": "2026-11-30"
   },
   {
     "id": "rv/black-stone",
@@ -90,7 +91,7 @@
     "name": "Pine Valley Villa & Camper Site",
     "lat": 4.4764325,
     "lon": 101.3773696,
-    "address": "Tanah Rata, Pahang",
+    "address": "Tanah Rata, Cameron Highlands, Pahang",
     "uses": [
       "overnight"
     ],
@@ -100,7 +101,7 @@
     ],
     "phone": "+60147063682",
     "sourceUrl": "https://malaysiacamping.com/listing/pine-valley-villa-camper-site-tanah-rata/",
-    "reviewedOn": "2026-11-25"
+    "reviewedOn": "2026-11-30"
   },
   {
     "id": "rv/aziz-drimba",
@@ -151,7 +152,7 @@
     ],
     "phone": "+60175638947",
     "sourceUrl": "https://malaysiacamping.com/listing/uda-sedim-camp-recreational-site/",
-    "reviewedOn": "2026-11-25"
+    "reviewedOn": "2026-11-30"
   },
   {
     "id": "rv/logok",
@@ -168,7 +169,7 @@
     ],
     "phone": "+60137234070",
     "sourceUrl": "https://malaysiacamping.com/listing/logok-campsite-and-farm/",
-    "reviewedOn": "2026-11-25"
+    "reviewedOn": "2026-11-30"
   },
   {
     "id": "rv/sumiran",
@@ -180,17 +181,22 @@
       "day",
       "overnight"
     ],
-    "facilities": [],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
     "phone": "+60143422290",
     "sourceUrl": "https://www.sumiranecocamp.biz.my/bookcampingspot/",
-    "reviewedOn": "2026-11-25"
+    "reviewedOn": "2026-11-30",
+    "accessNotes": "Choose the caravan lot for an overnight stay."
   },
   {
     "id": "rv/greenstone",
     "name": "GreenStone Campsite",
     "lat": 4.7610518,
     "lon": 100.8352932,
-    "address": "Perak",
+    "address": "Padang Rengas, Perak",
     "uses": [
       "overnight"
     ],
@@ -201,6 +207,746 @@
     ],
     "phone": "+60197557595",
     "sourceUrl": "https://malaysiacamping.com/listing/greenstone-campsite/",
-    "reviewedOn": "2026-11-25"
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/selama-beach",
+    "name": "Selama Beach Campsite",
+    "lat": 5.2664466,
+    "lon": 100.8185117,
+    "address": "Kampung Sungai Siputeh, Selama, Perak",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/selama-beach-campsite",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/jati-frim",
+    "name": "Jati Campervan Site",
+    "lat": 6.6538,
+    "lon": 100.24151,
+    "address": "FRIM Mata Ayer Research Station, Padang Besar, Perlis",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers"
+    ],
+    "accessNotes": "The pin marks the FRIM Mata Ayer Research Station. Confirm the campsite entrance and access with FRIM before travelling.",
+    "sourceUrl": "https://info.frim.gov.my/infocenter/fin/file/MY_899_20230831_N_BPK_HOME_pg12_c35bd2.pdf",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/orangorang",
+    "name": "OrangOrang Art Camp",
+    "lat": 3.6926069,
+    "lon": 100.9997047,
+    "address": "Sungai Besar, Selangor",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "phone": "+60182688003",
+    "sourceUrl": "https://malaysiacamping.com/listing/orangorang-art-camp-sungai-besar/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/ajarr",
+    "name": "AJARR Campsite",
+    "lat": 5.4081356,
+    "lon": 100.7537964,
+    "address": "Karangan, Kedah",
+    "uses": [],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "phone": "+60134400464",
+    "sourceUrl": "https://malaysiacamping.com/listing/ajarr-campsite-sedim/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/pawana-jerai",
+    "name": "Pawana Jerai Resort",
+    "lat": 5.7615593,
+    "lon": 100.3649217,
+    "address": "Yan, Kedah",
+    "uses": [],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://malaysiacamping.com/listing/pawana-jerai-resort-yan/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/natasya-riverside",
+    "name": "Natasya Riverside Caravan Park",
+    "lat": 4.4503013,
+    "lon": 101.1895345,
+    "address": "Gopeng, Perak",
+    "uses": [],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "phone": "+60174146669",
+    "sourceUrl": "https://malaysiacamping.com/listing/natasya-riverside-caravan-park-gopeng/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/nurjannah",
+    "name": "Nurjannah Camp Eco-resort",
+    "lat": 1.5416104,
+    "lon": 103.5153973,
+    "address": "Pekan Nanas, Johor",
+    "uses": [],
+    "facilities": [
+      "Toilets",
+      "Plug points"
+    ],
+    "phone": "+601110628245",
+    "sourceUrl": "https://malaysiacamping.com/listing/nurjannah-camp-eco-resort/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/sri-pilah",
+    "name": "Kem Sri Pilah",
+    "lat": 2.673714,
+    "lon": 102.181624,
+    "address": "Kuala Pilah, Negeri Sembilan",
+    "uses": [],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "phone": "+60136219636",
+    "sourceUrl": "https://malaysiacamping.com/listing/kem-sri-pilah-kuala-pilah/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/genting-sempah",
+    "name": "Rainforest Park at Genting Sempah",
+    "lat": 3.3583406,
+    "lon": 101.7867833,
+    "address": "Genting Sempah, Pahang",
+    "uses": [],
+    "facilities": [
+      "Toilets",
+      "Showers"
+    ],
+    "phone": "+60169211328",
+    "sourceUrl": "https://malaysiacamping.com/listing/rainforest-park-at-genting-sempah/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/hn-port-dickson",
+    "name": "H&N Campsite",
+    "lat": 2.4971365,
+    "lon": 101.8378573,
+    "address": "Port Dickson, Negeri Sembilan",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers"
+    ],
+    "phone": "+60137225633",
+    "sourceUrl": "https://malaysiacamping.com/listing/hn-campsite-port-dickson/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/tasik-biru",
+    "name": "Kem Tasik Biru",
+    "lat": 2.2679974,
+    "lon": 102.4851153,
+    "address": "Jasin, Melaka",
+    "uses": [],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "phone": "+60198918696",
+    "sourceUrl": "https://malaysiacamping.com/listing/kem-tasik-biru/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/rimba-valley",
+    "name": "Rimba Valley Motor Campsite",
+    "lat": 3.3057782,
+    "lon": 101.8930412,
+    "address": "Janda Baik, Pahang",
+    "uses": [],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "phone": "+60173245200",
+    "sourceUrl": "https://malaysiacamping.com/listing/rimba-valley-motor-campsite/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/pasir-puteh",
+    "name": "Pasir Puteh Resort",
+    "lat": 3.6354323,
+    "lon": 101.5867128,
+    "address": "Kerling, Selangor",
+    "uses": [],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "phone": "+60135326528",
+    "sourceUrl": "https://malaysiacamping.com/listing/pasir-puteh-resort/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/permaipura",
+    "name": "Camping at Permaipura",
+    "lat": 5.7279534,
+    "lon": 100.5274658,
+    "address": "Bedong, Kedah",
+    "uses": [],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "phone": "+60164910330",
+    "sourceUrl": "https://malaysiacamping.com/listing/camping-at-permaipura/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/mz-geo",
+    "name": "MZ Geo Campsite",
+    "lat": 5.7601443,
+    "lon": 100.364516,
+    "address": "Yan, Kedah",
+    "uses": [],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "phone": "+60174706892",
+    "sourceUrl": "https://malaysiacamping.com/listing/mz-geo-campsite/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/ayong-deen",
+    "name": "Campsite Ayong Deen",
+    "lat": 2.3096107,
+    "lon": 102.0744964,
+    "address": "Masjid Tanah, Melaka",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "phone": "+60126119336",
+    "sourceUrl": "https://malaysiacamping.com/listing/campsite-ayong-deen-melaka/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/labis-sunrise",
+    "name": "Labis Sunrise Farm",
+    "lat": 2.4218808,
+    "lon": 103.0092531,
+    "address": "Labis, Johor",
+    "uses": [],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "phone": "+601110643688",
+    "sourceUrl": "https://malaysiacamping.com/listing/labis-sunrise-farm/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/mimpi-marang",
+    "name": "Mimpi Marang Eco Village",
+    "lat": 5.1939937,
+    "lon": 103.2196916,
+    "address": "Marang, Terengganu",
+    "uses": [],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "phone": "+60127773601",
+    "sourceUrl": "https://malaysiacamping.com/listing/marang-eco-village/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/seri-ratu",
+    "name": "Seri Ratu Campsite",
+    "lat": 2.4482391,
+    "lon": 101.8560632,
+    "address": "Port Dickson, Negeri Sembilan",
+    "uses": [],
+    "facilities": [
+      "Toilets",
+      "Showers"
+    ],
+    "phone": "+601135498660",
+    "sourceUrl": "https://malaysiacamping.com/listing/seri-ratu-campsite-port-dickson/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/pantai-kundor",
+    "name": "Pantai Kundor",
+    "lat": 2.2322222,
+    "lon": 102.1458333,
+    "address": "Tanjung Kling, Melaka",
+    "aliases": [
+      "Pantai Kundur",
+      "Pantai Puteri"
+    ],
+    "uses": [],
+    "publicPlace": true,
+    "facilities": [
+      "Toilets",
+      "Showers"
+    ],
+    "sourceUrl": "https://ndoo.sg/travel:malaysia:vanlife",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/tanjung-lembah",
+    "name": "Tanjung Lembah Public Beach",
+    "lat": 2.4799984,
+    "lon": 101.8478758,
+    "address": "Port Dickson, Negeri Sembilan",
+    "aliases": [
+      "Tanjong Lembah Public Beach"
+    ],
+    "uses": [],
+    "publicPlace": true,
+    "facilities": [
+      "Toilets",
+      "Showers"
+    ],
+    "sourceUrl": "https://mppd.gov.my/sites/default/files/lampiran_a_.pdf",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/izzara-1",
+    "name": "IZZARA CAMPSITE 1.0",
+    "lat": 5.4105699,
+    "lon": 100.7442588,
+    "address": "Lot 5042, Kampung Bukit Rawa, Karangan, Kedah",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "phone": "+60124121343",
+    "sourceUrl": "https://thingstodo.my/camping/izzara-campsite-10-karangan/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/izzara-2",
+    "name": "IZZARA CAMPSITE 2.0",
+    "lat": 5.407849,
+    "lon": 100.751961,
+    "address": "Lot 60228, Kampung Bukit Rawa, Kuala Ketil, Kedah",
+    "uses": [],
+    "facilities": [
+      "Toilets"
+    ],
+    "phone": "+60124121343",
+    "accessNotes": "Confirm campervan overnight permission and access for your vehicle with the campsite.",
+    "sourceUrl": "https://www.top-rated.online/cities/Baling/place/p/17381318/IZZARA+CAMPSITE+2.0",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/nomadix",
+    "name": "Nomadix Camper Park",
+    "lat": 4.2402652,
+    "lon": 103.4522381,
+    "address": "Jalan Pantai Marina, Chukai, Kemaman, Terengganu",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets"
+    ],
+    "phone": "+601111312737",
+    "sourceUrl": "https://www.facebook.com/p/Nomadix-camper-park-100072393585881/",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/camperpark-at-kalumpang",
+    "name": "Camperpark @ Kalumpang",
+    "lat": 3.6493091,
+    "lon": 101.5686684,
+    "address": "Kerling, Selangor",
+    "uses": [],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/camperpark-at-kalumpang",
+    "reviewedOn": "2026-11-30",
+    "accessNotes": "Confirm overnight campervan availability and vehicle size with the campsite."
+  },
+  {
+    "id": "rv/dusun-dz",
+    "name": "Dusun Dz",
+    "lat": 2.9027173,
+    "lon": 102.0582377,
+    "address": "Kuala Klawang, Jelebu, Negeri Sembilan",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/dusun-dz",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/esmail-campsite",
+    "name": "ESMail Campsite",
+    "lat": 4.0146246,
+    "lon": 101.6776895,
+    "address": "Ulu Sungai, Raub, Pahang",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/esmail-campsite",
+    "reviewedOn": "2026-11-30",
+    "accessNotes": "Choose the motorhome or campervan pitch (No. 10)."
+  },
+  {
+    "id": "rv/jungle-rock-riverside-campground",
+    "name": "Jungle Rock Riverside Campground",
+    "lat": 3.365435,
+    "lon": 101.8017791,
+    "address": "Bukit Tinggi, Pahang",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/jungle-rock-riverside-campground",
+    "reviewedOn": "2026-11-30",
+    "accessNotes": "Book the campervan or rooftop-tent pitch."
+  },
+  {
+    "id": "rv/kampungku-retreat",
+    "name": "Kampungku Retreat",
+    "lat": 3.3626856,
+    "lon": 101.6508863,
+    "address": "Serendah, Selangor",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/kampungku-retreat",
+    "reviewedOn": "2026-11-30",
+    "accessNotes": "Book Zone H for campervans."
+  },
+  {
+    "id": "rv/kesuma-campsite",
+    "name": "Kesuma Campsite",
+    "lat": 5.1546309,
+    "lon": 100.88817,
+    "address": "Batu Kurau, Perak",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/kesuma-campsite",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/laman-eden-campsite-kepis",
+    "name": "Laman Eden Campsite Kepis",
+    "lat": 2.700772,
+    "lon": 102.3552178,
+    "address": "Johol, Negeri Sembilan",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/laman-eden-campsite-kepis",
+    "reviewedOn": "2026-11-30",
+    "accessNotes": "Choose caravan pitch C1 or C2."
+  },
+  {
+    "id": "rv/mai-dusun-retreat",
+    "name": "Mai Dusun Retreat",
+    "lat": 6.3202571,
+    "lon": 100.5336893,
+    "address": "Kuala Nerang, Kedah",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/mai-dusun-retreat",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/masha-and-the-bear-garden-campsite",
+    "name": "Masha And The Bear Garden & Campsite",
+    "lat": 2.650659,
+    "lon": 102.091125,
+    "address": "Ulu Sepri, Negeri Sembilan",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/masha-and-the-bear-garden-campsite",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/riverine-nature-camp",
+    "name": "Riverine Nature Camp",
+    "lat": 5.1701223,
+    "lon": 100.9939969,
+    "address": "Lenggong, Perak",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/riverine-nature-camp",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/santai-dusun-campsite",
+    "name": "Santai Dusun Campsite",
+    "lat": 5.7176506,
+    "lon": 101.0467586,
+    "address": "Pengkalan Hulu, Perak",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/santai-dusun-campsite",
+    "reviewedOn": "2026-11-30",
+    "accessNotes": "Book the designated vehicle camping zone."
+  },
+  {
+    "id": "rv/seaside-campsite-cherating",
+    "name": "Seaside Campsite Cherating",
+    "lat": 4.1496536,
+    "lon": 103.4085038,
+    "address": "Chendor, Balok, Pahang",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/seaside-campsite-cherating",
+    "reviewedOn": "2026-11-30",
+    "accessNotes": "Choose the campervan add-on for the applicable pitch."
+  },
+  {
+    "id": "rv/shukor-campsite",
+    "name": "SHUKOR CAMPSITE",
+    "lat": 4.605632,
+    "lon": 102.995348,
+    "address": "Hulu Dungun, Terengganu",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/shukor-campsite",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/tanjung-jaga-de-camphece",
+    "name": "Tanjung Jaga De Camphece",
+    "lat": 5.7537591,
+    "lon": 100.3624285,
+    "address": "Yan, Kedah",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/tanjung-jaga-de-camphece",
+    "reviewedOn": "2026-11-30"
+  },
+  {
+    "id": "rv/the-wheel-estate-campsite",
+    "name": "The Wheel Estate Campsite",
+    "lat": 6.5614155,
+    "lon": 100.2783173,
+    "address": "Chuping, Perlis",
+    "uses": [],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/the-wheel-estate-campsite",
+    "reviewedOn": "2026-11-30",
+    "accessNotes": "Confirm the campervan pitch and overnight availability with the campsite."
+  },
+  {
+    "id": "rv/tip-hill",
+    "name": "TIP Hill",
+    "lat": 3.39116,
+    "lon": 101.8693,
+    "address": "Bentong, Pahang",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/tip-hill",
+    "reviewedOn": "2026-11-30",
+    "accessNotes": "Choose Zone C for motorhomes and caravans."
+  },
+  {
+    "id": "rv/umi-campsite-setiu",
+    "name": "Umi Campsite Setiu",
+    "lat": 5.3639216,
+    "lon": 102.7648091,
+    "address": "Setiu, Terengganu",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/umi-campsite-setiu",
+    "reviewedOn": "2026-11-30",
+    "accessNotes": "Book the dedicated campervan pitch."
+  },
+  {
+    "id": "rv/upsi-glamping-park",
+    "name": "UPSI Glamping Park",
+    "lat": 3.729653,
+    "lon": 101.537852,
+    "address": "Tanjong Malim, Perak",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/upsi-glamping-park",
+    "reviewedOn": "2026-11-30",
+    "accessNotes": "Choose the caravan lot."
+  },
+  {
+    "id": "rv/warisan-campsite-chenor",
+    "name": "Warisan Campsite Chenor",
+    "lat": 3.4826276,
+    "lon": 102.5927195,
+    "address": "Chenor, Pahang",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/warisan-campsite-chenor",
+    "reviewedOn": "2026-11-30",
+    "accessNotes": "Choose the campervan or motorhome lot."
+  },
+  {
+    "id": "rv/yaka-campsite",
+    "name": "YAKA Campsite",
+    "lat": 2.9101817,
+    "lon": 101.9211259,
+    "address": "Lenggeng, Negeri Sembilan",
+    "uses": [
+      "overnight"
+    ],
+    "facilities": [
+      "Toilets",
+      "Showers",
+      "Plug points"
+    ],
+    "sourceUrl": "https://escabee.com/campsites/yaka-campsite",
+    "reviewedOn": "2026-11-30",
+    "accessNotes": "Confirm the applicable RV pitch with the campsite."
   }
 ]

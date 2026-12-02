@@ -9,32 +9,37 @@ const areas=[
 ];
 // Liang–Barsky segment clipping catches crossings even with no vertex inside the box.
 function intersects(a,b,r){let lo=0,hi=1;const dx=b[0]-a[0],dy=b[1]-a[1];for(const [p,q] of [[-dx,a[0]-r.west],[dx,r.east-a[0]],[-dy,a[1]-r.south],[dy,r.north-a[1]]]){if(p===0){if(q<0)return false;continue}const t=q/p;if(p<0)lo=Math.max(lo,t);else hi=Math.min(hi,t);if(lo>hi)return false}return true}
-// Northbound from Persiaran Delima 3, the signal allows turns but no straight crossing.
-const signal={west:101.45068,east:101.45106,south:2.97467,north:2.97488};
-function blocksStraight(coords){
- let entered=false;
- const inside=lon=>lon>=signal.west&&lon<=signal.east;
+// Reported northbound through restriction at Persiaran Delima 3.
+// Track the same continuous approach through the junction so a legal
+// turn followed by a return from another arm remains available.
+const delimaThrough={west:101.45067,east:101.45091,south:2.97466,north:2.97493};
+function blockedDelimaThrough(coords){
+ const {west,east,south,north}=delimaThrough;
+ const inLane=lon=>lon>=west&&lon<=east;
+ let approaching=false;
  for(let i=1;i<coords.length;i++){
-  const [x,y]=coords[i-1], [nextX,nextY]=coords[i];
-  if(nextY>y){
-   const lonAt=lat=>x+(nextX-x)*(lat-y)/(nextY-y);
-   if(y<=signal.south&&nextY>signal.south)entered=inside(lonAt(signal.south));
-   if(entered&&y<signal.north&&nextY>=signal.north&&inside(lonAt(signal.north)))return true;
-  }
-  if(!inside(nextX)||nextY<=signal.south||nextY>=signal.north)entered=false;
+  const [lon,lat]=coords[i-1], [nextLon,nextLat]=coords[i];
+  const longitudeAt=y=>lon+(nextLon-lon)*(y-lat)/(nextLat-lat);
+  if(lat<=south&&nextLat>south)approaching=inLane(longitudeAt(south));
+  if(approaching&&lat<north&&nextLat>=north&&inLane(longitudeAt(north)))return true;
+  if(nextLat<=south||nextLat>=north||!inLane(nextLon))approaching=false;
  }
  return false;
 }
+// An upstream retry can avoid the northbound exit locally. Apply this only
+// after the directional check, since other approaches can use that exit.
+const delimaRetryArea={west:101.45072,east:101.45085,south:2.97492,north:2.97498};
+function rectangle({west,south,east,north}){
+ return {southWestCorner:{latitude:south,longitude:west},northEastCorner:{latitude:north,longitude:east}};
+}
 function blocked(coords){
  if(!Array.isArray(coords))return false;
- return blocksStraight(coords)||areas.some(r=>coords.some((p,i)=>i>0&&intersects(coords[i-1],p,r)));
+ return blockedDelimaThrough(coords)||areas.some(r=>coords.some((p,i)=>i>0&&intersects(coords[i-1],p,r)));
 }
-function avoidAreas(retryStraight=false){
- // Offer a detour only after the provider returns the prohibited movement.
- const exits=retryStraight?[...areas,{west:101.45073,east:101.45092,south:2.97486,north:2.97490}]:areas;
- return {rectangles:exits.map(r=>({southWestCorner:{latitude:r.south,longitude:r.west},northEastCorner:{latitude:r.north,longitude:r.east}}))};
+function avoidAreas(retryDelima=false){
+ return {rectangles:(retryDelima?[...areas,delimaRetryArea]:areas).map(rectangle)};
 }
 function list(){return areas.map(r=>({...r}))}
-root.LapanRoadRestrictions={blocked,blocksStraight,avoidAreas,list};
+root.LapanRoadRestrictions={blocked,blockedDelimaThrough,avoidAreas,list,delimaRetryArea};
 if(typeof module==='object')module.exports=root.LapanRoadRestrictions;
 })(globalThis);

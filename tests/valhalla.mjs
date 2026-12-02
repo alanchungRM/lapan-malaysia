@@ -33,9 +33,9 @@ function shape(points) {
   }
   return encoded;
 }
-const trip = (vehicle,hasToll) => ({
+const trip = (vehicle,hasToll,points=coordinates) => ({
   status:0,units:'kilometers',summary:{time:60,length:0.6,has_toll:hasToll,has_ferry:false},
-  legs:[{shape:shape(coordinates),maneuvers:[
+  legs:[{shape:shape(points),maneuvers:[
     {type:1,begin_shape_index:0,end_shape_index:1,length:0.3,time:30,travel_mode:'drive',travel_type:vehicle,toll:hasToll},
     {type:20,begin_shape_index:1,end_shape_index:2,length:0.3,time:30,travel_mode:'drive',travel_type:vehicle,
       sign:{exit_number_elements:[{text:'103B'}]}},
@@ -49,6 +49,9 @@ const inputs = {from:coordinates[0],to:coordinates[2],alternatives:true};
 const originalFetch = globalThis.fetch;
 let calls = 0;
 let mode = 'alternates';
+const straight = [[101.45080,2.97450],[101.45080,2.97478],[101.45080,2.97510]];
+const detour = [straight[0],[101.45040,2.97475],straight[2]];
+const junctionAttempts = [];
 globalThis.fetch = async (url, options) => {
   if(new URL(url).hostname==='api.tomtom.com'){
     const coords=[[101.45543,2.9756],[101.45546,2.97467],[101.455,2.97467]];
@@ -63,7 +66,11 @@ globalThis.fetch = async (url, options) => {
   assert.equal(options.method,'POST');
   assert.equal(options.redirect,'manual','Cloudflare-compatible without automatic redirects');
   assert.equal(options.headers['X-Client-Id'],'lapan-malaysia-staging.alanchungcl.chatgpt.site');
-  const {costing,costing_options} = JSON.parse(options.body);
+  const {costing,costing_options,exclude_polygons} = JSON.parse(options.body);
+  if (mode==='junction') {
+    junctionAttempts.push(exclude_polygons.length);
+    return Response.json({trip:trip('car',false,exclude_polygons.length===1?straight:detour)});
+  }
   if (mode==='redirect') return Response.redirect('https://other.example/route',307);
   const avoidTolls=costing_options[costing].use_tolls===0;
   assert.equal(costing_options[costing].exclude_tolls,avoidTolls?true:undefined,
@@ -119,6 +126,11 @@ try {
   assert.equal(redirected.status,502);
   assert.equal((await redirected.json()).allowBasic,false);
   assert.equal(calls,5,'Valhalla redirects are never followed');
+  mode = 'junction';
+  const junction = await request('/api/route',{from:straight[0],to:straight[2],alternatives:false,purpose:'rerouting'});
+  assert.equal(junction.status,200);
+  assert.deepEqual(junctionAttempts,[1,2]);
+  assert.deepEqual((await junction.json()).routes[0].geometry.coordinates,detour);
 } finally {
   globalThis.fetch = originalFetch;
 }

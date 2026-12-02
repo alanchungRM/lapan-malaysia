@@ -153,10 +153,11 @@ export async function planValhallaRoute(env, body, estimateTolls) {
 
   const work = (async () => {
     try {
-      const upstream = await fetch(endpoint.href, {
+      const fetchTrip = (options,timeout) => fetch(endpoint.href, {
         method:'POST', headers:{'Content-Type':'application/json','X-Client-Id':env.LAPAN_ENVIRONMENT==='staging'?'lapan-malaysia-staging.alanchungcl.chatgpt.site':'lapan-malaysia.com'},
-        body:JSON.stringify(payload), signal:AbortSignal.timeout(9500), redirect:'manual',
+        body:JSON.stringify(options), signal:AbortSignal.timeout(timeout), redirect:'manual',
       });
+      const upstream = await fetchTrip(payload,9500);
       // Workers do not implement redirect:'error'. Do not forward route coordinates.
       if (upstream.status >= 300 && upstream.status < 400) {
         console.warn('Valhalla upstream returned a redirect',upstream.status);
@@ -175,26 +176,41 @@ export async function planValhallaRoute(env, body, estimateTolls) {
         if (data.error_code === 442 || data.error_code === 443) return json({error:'Valhalla found no route between these points.',allowBasic:false},422);
         return unavailable('Valhalla could not process the route request.');
       }
-      const trips = [data.trip,...(Array.isArray(data.alternates) ? data.alternates.slice(0,2).map(item => item?.trip) : [])];
       const routes = [];
-      let rejected = false;
-      for (const trip of trips) {
-        const summary = trip?.summary;
-        if (summary?.has_ferry === true || (body.avoidTolls && summary?.has_toll !== false)) {
-          rejected = true;
-          continue;
-        }
-        try {
-          const {route,tollInput} = normalizeValhallaTrip(trip,vehicle);
-          if (globalThis.LapanRoadRestrictions.blocked(route.geometry.coordinates) ||
-              (body.avoidTolls && tollInput.sections.length)) {
+      let rejected = false, blockedDelima = false;
+      async function collectRoutes(data) {
+        const trips = [data.trip,...(Array.isArray(data.alternates) ? data.alternates.slice(0,2).map(item => item?.trip) : [])];
+        for (const trip of trips) {
+          const summary = trip?.summary;
+          if (summary?.has_ferry === true || (body.avoidTolls && summary?.has_toll !== false)) {
             rejected = true;
             continue;
           }
-          if (vehicle === 'car' && !body.avoidTolls) route.tollEstimate = await valhallaLocalTolls(tollInput,estimateTolls);
-          routes.push(route);
+          try {
+            const {route,tollInput} = normalizeValhallaTrip(trip,vehicle);
+            if (globalThis.LapanRoadRestrictions.blockedDelimaThrough?.(route.geometry.coordinates)) blockedDelima = true;
+            if (globalThis.LapanRoadRestrictions.blocked(route.geometry.coordinates) ||
+                (body.avoidTolls && tollInput.sections.length)) {
+              rejected = true;
+              continue;
+            }
+            if (vehicle === 'car' && !body.avoidTolls) route.tollEstimate = await valhallaLocalTolls(tollInput,estimateTolls);
+            routes.push(route);
+          } catch {
+            // A malformed alternate cannot invalidate another usable route.
+          }
+        }
+      }
+      await collectRoutes(data);
+      if (!routes.length && blockedDelima) {
+        const {west,east,south,north} = globalThis.LapanRoadRestrictions.delimaRetryArea;
+        const exit = [[west,south],[east,south],[east,north],[west,north],[west,south]];
+        try {
+          const retry = await fetchTrip({...payload,exclude_polygons:[...(payload.exclude_polygons||[]),exit]},5000);
+          if (retry.ok) await collectRoutes(await retry.json());
+          if (retry.status === 429) valhallaPauseUntil = Date.now() + Math.max(30, Math.min(300, Number(retry.headers.get('Retry-After')) || 60))*1000;
         } catch {
-          // A malformed alternate cannot invalidate another usable route.
+          // Keep the restriction in effect if the provider retry fails.
         }
       }
       if (!routes.length && rejected) return json({error:body.avoidTolls

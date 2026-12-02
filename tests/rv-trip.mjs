@@ -61,13 +61,14 @@ const requests=[];
 let rendered;
 const gpsStatus={};
 const searchContext=vm.createContext({
- window:{LapanStopsContext:{
+ window:{LapanPlaces:{normalize: text=>text.toLowerCase().trim()},LapanStopsContext:{
   allowsRv:()=>true,
   rvDestinationPicker:()=>({select(){}}),
   location:async options=>{assert.equal(options.requireGps,true);return {lat:5.98,lon:116.07,label:'your location',accuracy:120}}
  }},
  $:id=>id==='rvGpsStatus'?gpsStatus:{replaceChildren(){},classList:{add(){},remove(){}}},
  busy:false,kind:null,rvUse:'all',asDestination:false,generation:0,controller:null,
+ campsiteName:{value:''},renderCampsiteMatches:undefined,
  navigator:{onLine:true},updateRvConnectionStatus(){},
  categories:[],rvFilters:[],labels:{rv:'RV stops'},open(){},cancelSearch(){},setSource(){},message(){},
  AbortController,URLSearchParams,
@@ -86,8 +87,11 @@ assert.deepEqual(requests,[
 ]);
 searchContext.window.LapanStopsContext.location=async()=>{throw Error('Current location unavailable')};
 await search('rv','all',true);
-assert.equal(requests.length,2,'no alphabetical or route-based fallback when GPS is unavailable');
-console.log('PASS: both RV listings use fresh GPS and preserve the selected filter');
+assert.equal(requests.at(-1),'/api/nearby?kind=rv&use=all','destination browsing works without GPS');
+assert.equal(requests.length,3);
+await search('rv','all',false);
+assert.equal(requests.length,3,'nearby Quick Stops still require GPS');
+console.log('PASS: RV listings use fresh GPS when available and preserve the selected filter');
 const css = await readFile('web/ui2.css','utf8');
 assert.match(css, /details:is\(\.recent-settings,\.quick-stops\)>summary::after\{[^}]*var\(--brand\)/);
 console.log('PASS: RV destination picker, preserved destination, continuation and retry, themed chevron');

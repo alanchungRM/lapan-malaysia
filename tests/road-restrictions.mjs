@@ -8,12 +8,17 @@ const north=[101.450797,2.975061],eastTurn=[101.450799,2.974787];
 const crossing=[south,north];
 const left=[south,westTurn,[101.450454,2.974678],[101.446717,2.974665]];
 const returning=[[101.446719,2.974771],[101.450452,2.974778],eastTurn,north];
-assert.equal(restrictions.blocked(crossing),true,'northbound straight crossing is blocked at the signal');
-assert.equal(restrictions.blocked(crossing.slice().reverse()),false,'the report only applies to the northbound approach');
+assert.equal(restrictions.blocked(crossing),true,'block northbound straight crossing at the signal');
+assert.equal(restrictions.blocked(crossing.slice().reverse()),false,'southbound straight crossing is available at the signal');
 const rightFromSouth=[south,[101.45078,2.97473],[101.45087,2.97480],[101.45135,2.97480]];
 assert.equal(restrictions.blocked(rightFromSouth),false,'right turn from the same approach stays available');
-assert.equal(restrictions.blocked([south,[101.45078,2.97473],[101.45078,2.97478],[101.45078,2.97495],north]),true,'reject a sampled provider crossing');
-assert.equal(restrictions.blocked([south,[101.45078,2.97473],[101.45052,2.9748],[101.45052,2.97492],north]),false,'a detour outside the junction resets the match');
+assert.equal(restrictions.blocked([south,[101.45078,2.97473],[101.45078,2.97478],[101.45078,2.97495],north]),true,'block a sampled northbound provider crossing');
+assert.equal(restrictions.blocked([south,[101.45078,2.97473],[101.45052,2.9748],[101.45052,2.97492],north]),false,'routes outside the junction stay available');
+const uTurnEntry=[101.450805,2.97466],uTurnExit=[101.450925,2.97475];
+const uTurn=[ [101.450805,2.97440],uTurnEntry,
+ [101.450807,2.97479],[101.450850,2.974864],[101.450896,2.97486],
+ uTurnExit,[101.450925,2.97439] ];
+assert.equal(restrictions.blocked(uTurn),false,'tight northbound U-turn stays available');
 const eastbound=[[101.4499,2.97478],[101.45078,2.97478],[101.45097,2.97480],[101.4524,2.97480]];
 assert.equal(restrictions.blocked(eastbound),false,'eastbound through traffic stays available');
 const rightTurn=[[101.45045,2.974778],[101.45090,2.974735],[101.450965,2.974461]];
@@ -134,9 +139,10 @@ try{
  assert.deepEqual((await response.json()).routes.map(route=>route.geometry.coordinates),[mappedLeft]);
  // Run these checks with their own provider request budget.
  const {planLiveRoute:planJunctionMovement}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64')+'#junction-movements');
- // Verify the five movements marked at the traffic light.
+ // Verify each permitted movement at the traffic light.
  for(const [label,coords] of [
-  ['northbound left',left],['northbound right',rightFromSouth],
+  ['southbound straight',crossing.slice().reverse()],
+  ['northbound left',left],['northbound right',rightFromSouth],['northbound U-turn',uTurn],
   ['eastbound left',returning],['eastbound straight',eastbound],['eastbound right',rightTurn]
  ]){
   globalThis.fetch=async()=>Response.json({routes:[makeRoute(coords)]});
@@ -149,16 +155,40 @@ try{
  }
  const detourAttempts=[];
  globalThis.fetch=async(_url,options)=>{
-  const payload=options.body&&JSON.parse(options.body);
-  detourAttempts.push(payload?.avoidAreas?.rectangles.length);
-  return Response.json({routes:[makeRoute(payload?.avoidAreas?.rectangles.length===2?detour:crossing)]});
+  detourAttempts.push(JSON.parse(options.body).avoidAreas.rectangles.length);
+  return Response.json({routes:[makeRoute(detourAttempts.length===1?crossing:detour)]});
  };
  const reroute=new Request('https://test/api/route',{method:'POST',body:JSON.stringify({
   from:south,to:north,purpose:'rerouting',alternatives:false,refresh:true
  })});
- response=await planLiveRoute(reroute,{TOMTOM_API_KEY:'test'});
+ response=await planJunctionMovement(reroute,{TOMTOM_API_KEY:'test'});
  assert.equal(response.status,200);
- assert.deepEqual(detourAttempts,[1,2],'retry with the northbound exit avoided only after a blocked crossing');
+ assert.deepEqual(detourAttempts,[1,2],'retry when the only route crosses northbound');
  assert.deepEqual((await response.json()).routes[0].geometry.coordinates,detour);
 }finally{globalThis.fetch=oldFetch}
 console.log('PASS: blocked divider, legal turn lanes, provider avoidance and safe alternative selection');
+
+await import('../web/routing.js');
+const step=(coordinates,type,modifier,name)=>({
+ name, geometry:{type:'LineString',coordinates},
+ maneuver:{location:coordinates[0],type,modifier}, instruction:'Keep right'
+});
+const approach=step(uTurn.slice(0,2),'depart','straight','Persiaran Delima 3');
+const testRoutes=[
+ [approach,step(uTurn.slice(1),'fork','right','Persiaran Bayu Impian 2')],
+ [approach,step(uTurn.slice(1,-1),'turn','right','Persiaran Bayu Impian 2'),
+  step(uTurn.slice(-2),'turn','slight left','Persiaran Delima')],
+ [approach,step([uTurnEntry,[101.45085,2.97479],[101.45135,2.9748]],'turn','right','Persiaran Bayu Impian 2')],
+ [approach,step([uTurnEntry,[101.45055,2.97467],[101.45020,2.97467]],'turn','left','Persiaran Bayu Impian 2')]
+].map(steps=>({legs:[{steps}]}));
+try{
+ for(const source of ['TomTom','Valhalla']){
+  globalThis.fetch=async()=>Response.json(structuredClone({code:'Ok',source,routes:testRoutes}));
+  const result=await globalThis.LapanRouting.request(uTurn[0],uTurn.at(-1),true,undefined,false,'rerouting');
+  const steps=result.routes.map(route=>route.legs[0].steps[1]);
+  assert.deepEqual(steps.map(step=>step.maneuver.modifier),['uturn','uturn','right','left']);
+  assert.equal(steps[0].instruction,'');
+  assert.deepEqual(steps[0].geometry,testRoutes[0].legs[0].steps[1].geometry);
+ }
+}finally{globalThis.fetch=oldFetch}
+console.log('PASS: junction U-turn guidance for both providers, including split geometry, with existing turn guidance preserved');
