@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.0.49",
+    "date": "2026-12-03",
+    "title": "Clearer turns and closer RV stops",
+    "changes": {
+      "Improved": [
+        "The driving route line is 20% wider in 2D and 3D. A theme-matched arrow follows the route through the upcoming turn and points along the exit. Traffic-light icons that overlap the arrow clear temporarily.",
+        "Quick Stops lists the closest RV stops first based on your current location. Find RV campsite still sorts by state, then by name."
+      ]
+    },
+    "notes": [],
+    "commits": []
+  },
+  {
     "version": "1.0.48",
     "date": "2026-12-02",
     "title": "Fuel cost estimates and easier RV campsite search",

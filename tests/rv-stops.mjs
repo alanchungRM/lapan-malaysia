@@ -112,8 +112,9 @@ const window = {
 };
 const navigator = {onLine:true};
 const filterButtons = ['all','day','overnight'].map(rvUse=>({...node(),dataset:{rvUse}}));
+const quickRvButton = {...node(),dataset:{stop:'rv'}};
 const offlineApp = {
- document:{getElementById,querySelectorAll:selector=>selector==='[data-rv-use]'?filterButtons:[],createElement:node},
+ document:{getElementById,querySelectorAll:selector=>selector==='[data-rv-use]'?filterButtons:selector==='[data-stop]'?[quickRvButton]:[],createElement:node},
  window,navigator,AbortController,URLSearchParams,
  localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},
  fetch(){throw Error('Network is unavailable')}
@@ -221,3 +222,20 @@ await getElementById('findRvDestination').onclick();
 assert.equal(nameSearch.value,'');
 assert.deepEqual(displayedNames(),overnight.items.map(item=>item.name));
 console.log('PASS: campsite name search, all three stay filters, preserved ordering, and destination selection without GPS');
+
+window.LapanStopsContext.location=async()=>({lat:1.48,lon:110.28,label:'Current location'});
+offlineApp.fetch=path=>worker.fetch(new Request(new URL(path,'https://test')),{});
+await quickRvButton.onclick();
+assert.equal(getElementById('rvCampsiteSearch').hidden,true);
+assert.deepEqual(displayedNames(),[...kuchingOvernight].sort((a,b)=>a.distance-b.distance).map(item=>item.name));
+assert.match(getElementById('stopsStatus').textContent,/closest first/);
+await filterButtons[0].onclick();
+assert.deepEqual(displayedNames(),[...all].sort((a,b)=>a.distance-b.distance).map(item=>item.name));
+await filterButtons[1].onclick();
+const kuchingDay=(await (await query(1.48,110.28,'day')).json()).items;
+assert.deepEqual(displayedNames(),kuchingDay.sort((a,b)=>a.distance-b.distance).map(item=>item.name));
+await filterButtons[0].onclick();
+await getElementById('findRvDestination').onclick();
+assert.deepEqual(displayedNames(),all.map(item=>item.name));
+assert.match(getElementById('stopsStatus').textContent,/by state, then name/);
+console.log('PASS: Quick Stops sorts by distance across filters and Find RV campsite keeps directory order with GPS');

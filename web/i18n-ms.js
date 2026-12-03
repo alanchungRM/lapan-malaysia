@@ -691,6 +691,7 @@ window.LapanI18n.add({
  "You have arrived at your RV stop.":"Anda telah tiba di hentian RV.",
  "RV stop type":"Jenis hentian RV",
  "All":"Semua",
+ "{n} RV stops in Malaysia · closest first":"{n} hentian RV di Malaysia · yang terdekat dahulu",
  "{n} RV stops in Malaysia · by state, then name":"{n} hentian RV di Malaysia · mengikut negeri, kemudian nama",
  "Search by campsite name":"Cari mengikut nama tapak perkhemahan",
  "No campsites match this name.":"Tiada tapak perkhemahan yang sepadan dengan nama ini.",

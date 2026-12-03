@@ -32,6 +32,42 @@ assert.deepEqual(ahead[2].geometry.coordinates,loop.slice(2,4),'traffic wholly a
 assert.equal(ahead[3].properties.community,true);
 assert.ok(Math.abs(ahead[3].geometry.coordinates[0][0]-101.0007)<1e-9,'a community band is clipped at the vehicle');
 assert.equal(traffic(1000).features.length,0,'passed traffic bands disappear');
+const step=(coordinates,type='turn',modifier='left')=>({geometry:{coordinates},maneuver:{type,modifier}});
+const junction=[101,3], approach=step([[101,2.999],junction],'depart');
+const exit=step([junction,[100.9999,3],[100.999,3.0002]]);
+const arrow=math.turnArrow(approach,exit,30);
+const [shaft,head]=arrow.features.map(feature=>feature.geometry.coordinates);
+assert.ok(shaft.length>4,'the shaft rounds corners with intermediate points');
+assert.ok(!shaft.some(point=>math.distance(point,junction)<.1),'the sharp corner is replaced');
+assert.ok(Math.min(...shaft.map(point=>math.distance(point,junction)))<3,'the rounded shaft stays close to the route');
+function assertArrowJoin(arrow){
+ const [shaft,head]=arrow.features.map(feature=>feature.geometry.coordinates);
+ const [tip,left,right]=head[0];
+ const base=left.map((value,axis)=>(value+right[axis])/2);
+ assert.ok(math.distance(shaft.at(-1),base)<.01,'the shaft joins the centre of the triangular base');
+ assert.ok(math.distance(shaft.at(-1),tip)>2,'the shaft stops well before the tip');
+}
+assertArrowJoin(arrow);
+assertArrowJoin(math.turnArrow(approach,step([junction,[100.99992,3]]),30));
+const doubleTurn=step([junction,[100.9999,3],[100.9999,2.9995]]);
+assertArrowJoin(math.turnArrow(approach,doubleTurn,45));
+assert.equal(head[0].length,4,'the triangle is a closed polygon');
+assert.ok(Math.abs(math.distance(head[0][1],head[0][2])-14)<.01,'keep the original triangular head width');
+assert.ok(head[0][0][0]<head[0][1][0]&&head[0][0][0]<head[0][2][0],'the arrowhead points along the exit');
+assert.ok(math.distance(shaft[0],junction)<26,'leave room in front of the vehicle');
+assert.equal(math.turnArrow(approach,exit,180),null);
+assert.equal(math.turnArrow(approach,exit,3),null);
+assert.equal(math.turnArrow(approach,step(exit.geometry.coordinates,'arrive'),30),null);
+assert.equal(math.turnArrow(approach,step(exit.geometry.coordinates,'continue','straight'),30),null);
+assert.equal(math.turnArrow(approach,step([[101,3.001],[101,3.002]]),30),null,'never bridge a gap in the route');
+const overlapsArrow=require('../web/signals.js');
+const screenArrow=[[{x:20,y:100},{x:20,y:50},{x:80,y:50}],[{x:72,y:44},{x:80,y:50},{x:72,y:56}]];
+assert.equal(overlapsArrow({x:30,y:80},screenArrow),true,'clear a signal partially covering the shaft');
+assert.equal(overlapsArrow({x:90,y:45},screenArrow),true,'clear a signal over the arrowhead');
+assert.equal(overlapsArrow({x:60,y:85},screenArrow),false,'keep nearby signals visible');
+assert.equal(overlapsArrow({x:30,y:80},[]),false,'restore signals when the arrow clears');
+const triangle=[{x:0,y:0},{x:100,y:0},{x:50,y:100},{x:0,y:0}];
+assert.equal(overlapsArrow({x:50,y:30},[triangle],triangle),true,'clear a signal inside the filled triangle');
 const vm=require('node:vm'),fs=require('node:fs');
 let now=0,raf=[],layers=[],eases=[],markerPos,markerRotation,markerAlignment,finishPoint,finishClass,finishRemoved=false,finishCount=0,mapOptions,resolution,styleLoaded=true;
 const els={};
@@ -52,13 +88,14 @@ class GL{
  addLayer(layer){layers.push(layer)}
  removeLayer(id){layers=layers.filter(layer=>layer.id!==id)}
  setLayoutProperty(id,key,value){this.getStyle().layers.find(layer=>layer.id===id).layout[key]=value}
+ setPaintProperty(id,key,value){this.getLayer(id).paint[key]=value}
  setPixelRatio(value){resolution=value}
  isStyleLoaded(){return styleLoaded}
  resize(){}
  getCanvas(){return el('canvas')}
  getContainer(){return el('map')}
  getSource(id){return sources[id]}
- addSource(id){sources[id]={setData(data){this.data=data}}}
+ addSource(id,{data}){sources[id]={data,setData(data){this.data=data}}}
  easeTo(options){eases.push(options);events.move?.()}
  project([lng,lat]){return {x:(lat-3)+(lng-101)*projectedSlope,y:101-lng}}
  stop(){}
@@ -79,7 +116,7 @@ let trafficListener;
 const trafficFeatures={type:'FeatureCollection',features:[]};
 const ctx={
  LapanTrafficColors:{features:()=>trafficFeatures,subscribe:fn=>trafficListener=fn},
- document:{getElementById:el,createElement:()=>({setAttribute(){},append(){}}),body:{classList:{add(){},remove(){}}}},
+ document:{documentElement:{dataset:{skin:'classic'}},getElementById:el,createElement:()=>({setAttribute(){},append(){}}),body:{classList:{add(){},remove(){}}}},
  maplibregl:{Map:GL,Marker},localStorage:{getItem:key=>preferences.get(key),setItem:(key,value)=>preferences.set(key,value)},
  devicePixelRatio:3,addEventListener(){},matchMedia:()=>({matches:false}),performance:{now:()=>now},
  requestAnimationFrame(fn){raf.push(fn);return raf.length},cancelAnimationFrame(){},setTimeout(){return 1},clearTimeout(){},Math,Number
@@ -130,6 +167,24 @@ assert.equal(sources['lapan-route'].data.features[0].geometry.coordinates[0][0],
 raf.at(-1)(2000);
 assert.ok(Math.abs(markerPos[0]-101.001)<.000001,'2D vehicle reaches the latest fix');
 assert.equal(sources['lapan-route'].data.features[0].geometry.coordinates[0][0],101.001);
+ctx.LapanDrive.setTurnArrow(arrow);
+assert.equal(sources['lapan-turn-arrow'].data.features.length,2);
+assert.equal(layers.find(layer=>layer.id==='lapan-turn-shaft').paint['line-color'],'#1783ee');
+assert.equal(layers.find(layer=>layer.id==='lapan-turn-shaft').layout['line-cap'],'butt');
+assert.equal(layers.find(layer=>layer.id==='lapan-turn-casing').paint['line-color'],'#fff');
+assert.equal(layers.find(layer=>layer.id==='lapan-turn-head').paint['fill-color'],'#1783ee');
+ctx.document.documentElement.dataset.skin='sunset';
+ctx.LapanDrive.setTurnArrow(arrow);
+assert.equal(layers.find(layer=>layer.id==='lapan-turn-shaft').paint['line-color'],'#fff4e8');
+assert.equal(layers.find(layer=>layer.id==='lapan-turn-head').paint['fill-outline-color'],'#30203f');
+ctx.document.documentElement.dataset.skin='adaptive';
+ctx.LapanDrive.setTurnArrow(arrow);
+assert.equal(layers.find(layer=>layer.id==='lapan-turn-head').paint['fill-color'],'#1783ee');
+
+assert.equal(layers.find(layer=>layer.id==='lapan-route-line').paint['line-width'],8.4);
+ctx.LapanDrive.setTurnArrow(null);
+assert.equal(sources['lapan-turn-arrow'].data.features.length,0);
+
 assert.equal(ctx.LapanDrive.remaining(route)[0][0],101.001,'Leaflet receives the same matched cutoff');
 
 const restoreGestures=ctx.LapanDrive.suspendGestures();

@@ -2,6 +2,17 @@
 
 Public feature updates and fixes. Dates use Malaysia time.
 
+## [1.0.49] — 2026-12-03
+
+Clearer turns and closer RV stops
+
+### Improved
+
+- The driving route line is 20% wider in 2D and 3D. A theme-matched arrow follows the route through the upcoming turn and points along the exit. Traffic-light icons that overlap the arrow clear temporarily.
+- Quick Stops lists the closest RV stops first based on your current location. Find RV campsite still sorts by state, then by name.
+
+[GitHub history](https://github.com/alanchungRM/lapan-malaysia/commits/main/)
+
 ## [1.0.48] — 2026-12-02
 
 Fuel cost estimates and easier RV campsite search

@@ -631,3 +631,5 @@ body.guiding.route-ahead-visible .planning-route{visibility:hidden}
 .fuel-settings label { display: grid; gap: 4px; margin: 8px 0; }
 .fuel-settings :is(select,input) { width: 100%; box-sizing: border-box; }
 .fuel-estimate small a { display: inline; margin: 0; }
+
+.signal-marker.signal-clear-turn{visibility:hidden}

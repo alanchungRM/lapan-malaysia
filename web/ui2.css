@@ -482,7 +482,8 @@ html[data-ui="2"][data-skin="sunset"]{
 html[data-skin="sunset"] header{
  border-image:linear-gradient(90deg,#ffc094,#ff6c9b,#a57dea) 1!important;
 }
-html[data-skin="sunset"] .vehicle-arrow path[fill="#1783ee"]{fill:#fff4e8;stroke:#30203f}
+html[data-skin="sunset"]{--sunset-pointer-fill:#fff4e8;--sunset-pointer-outline:#30203f}
+html[data-skin="sunset"] .vehicle-arrow path[fill="#1783ee"]{fill:var(--sunset-pointer-fill);stroke:var(--sunset-pointer-outline)}
 
 html[data-ui="2"][data-skin="sunset"] :is(.saved-edit,.plan-row .share-icon,.route-preference label){
  background:var(--surface-2);

@@ -101,9 +101,75 @@ math.routeProgress=function(coords){
   }
  };
 };
+// Follow the routed geometry on both sides of the maneuver, including any bend.
+function takePath(points,length,reverse=false){
+ const start=reverse?points.length-1:0,delta=reverse?-1:1;
+ const path=[points[start]];
+ for(let i=start+delta;i>=0&&i<points.length;i+=delta){
+  const a=points[i-delta],b=points[i],span=math.distance(a,b);
+  if(!span)continue;
+  if(span>=length){
+   const t=length/span;
+   path.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);
+   break;
+  }
+  path.push(b);
+  length-=span;
+ }
+ return path;
+}
+function roundTurn(points){
+ const rounded=[points[0]];
+ for(let i=1;i<points.length-1;i++){
+  const corner=points[i],before=points[i-1],after=points[i+1];
+  const radius=Math.min(3,math.distance(corner,before)/3,math.distance(corner,after)/3);
+  if(!radius){rounded.push(corner);continue}
+  const [entry,exit]=[before,after].map(point=>corner.map((value,axis)=>
+   value+(point[axis]-value)*radius/math.distance(corner,point)));
+  rounded.push(entry);
+  for(const t of [.25,.5,.75]){
+   const u=1-t;
+   rounded.push(corner.map((value,axis)=>u*u*entry[axis]+2*u*t*value+t*t*exit[axis]));
+  }
+  rounded.push(exit);
+ }
+ rounded.push(points.at(-1));
+ return rounded;
+}
+math.turnArrow=function(previous,step,distance){
+ const {type,modifier}=step?.maneuver||{};
+ if(!Number.isFinite(distance)||distance<8||distance>150||
+    (!['roundabout','rotary','exit roundabout','exit rotary','on ramp','off ramp','fork','merge','end of road'].includes(type)&&
+     !(['turn','continue','new name'].includes(type)&&/left|right|uturn/.test(modifier))))return null;
+ const before=previous?.geometry?.coordinates,after=step.geometry?.coordinates;
+ if(!before||before.length<2||!after||after.length<2||math.distance(before.at(-1),after[0])>2)return null;
+ const approach=takePath(before,Math.min(32,distance-5),true).reverse();
+ const exit=takePath(after,26);
+ if(approach.length<2||exit.length<2||math.distance(exit[0],exit.at(-1))<4)return null;
+ // End the shaft at the centre of the triangle base. A stroke at the tip
+ // otherwise extends past it, especially when the map is pitched.
+ const exitLength=distances(exit).at(-1);
+ const shaftExit=takePath(exit,exitLength-Math.min(12,exitLength*.7));
+ const tip=exit.at(-1),base=shaftExit.at(-1);
+ const angle=math.bearing(base,tip)*Math.PI/180;
+ const width=7/111320;
+ const dx=Math.cos(angle)*width/Math.cos(base[1]*Math.PI/180);
+ const dy=-Math.sin(angle)*width;
+ return {type:'FeatureCollection',features:[
+  {type:'Feature',properties:{},geometry:{type:'LineString',coordinates:roundTurn([...approach.slice(0,-1),...shaftExit])}},
+  {type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[tip,[base[0]+dx,base[1]+dy],[base[0]-dx,base[1]-dy],tip]]}}
+ ]};
+};
 if(typeof module==='object')module.exports=math;
 const sunset=()=>root.document?.documentElement?.dataset.skin==='sunset';
 if(!root.document)return;
+const classicPointerColors=root.LapanVehiclePointer?.classicColors||{fill:'#1783ee',outline:'#fff'};
+function turnArrowColors(){
+ if(!sunset())return classicPointerColors;
+ const style=root.getComputedStyle?.(root.document.documentElement);
+ return {fill:style?.getPropertyValue('--sunset-pointer-fill').trim()||'#fff4e8',
+  outline:style?.getPropertyValue('--sunset-pointer-outline').trim()||'#30203f'};
+}
 const driveViewKey='lapan-driving-view';
 let tilt=true;
 try{tilt=root.localStorage.getItem(driveViewKey)!=='2d'}catch{}
@@ -181,6 +247,7 @@ function fallback(reason){rendererFailed=true;routeRef=null;progress(null);clear
 function init(pos){if(gl)return;if(!root.maplibregl){fallback("3D renderer did not load; using the 2D map");return}try{gl=new maplibregl.Map({container:'driveMap',trackResize:false,style:root.LapanMapAppearance?.url()||'https://tiles.openfreemap.org/styles/liberty',center:pos,zoom:tilt?17.3:16.5,pitch:tilt?52:0,pixelRatio:pixelRatio(),bearing:heading,maxPitch:60,attributionControl:{compact:true},canvasContextAttributes:{antialias:false},fadeDuration:150});root.LapanMapAppearance?.bind(gl);loadTimer=setTimeout(()=>{if(!ready)fallback()},18000);gl.on('load',()=>{root.requestAnimationFrame?.(collapseCredits);clearTimeout(loadTimer);ready=true;root.LapanSignals?.attachGL(gl);syncBuildings();const el=document.createElement('div');el.className='vehicle-arrow';vehicleElement=el;el.setAttribute('aria-label','Your vehicle');el.innerHTML='<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 33 34 20 27 7 34Z" fill="#1783ee" stroke="white" stroke-width="3" stroke-linejoin="round"/></svg>';if(root.LapanVehiclePointer)root.LapanVehiclePointer.paint(el);marker=new maplibregl.Marker({element:el,rotationAlignment:'viewport',pitchAlignment:'viewport'}).setLngLat(pos).addTo(gl);if(active){document.body.classList.add('drive-ready');resizeDrive();if(pending)draw(pending.p,pending.route,true)}});gl.on('styledata',()=>{if(ready)syncBuildings()});gl.on('move',updatePointerRotation);gl.on('render',()=>{
  if(!active||!ready)return;
  if(pending&&(routeRef!==pending.route||!gl.getSource('lapan-route'))&&gl.isStyleLoaded?.())draw(pending.p,pending.route,true);
+ if(turnArrow&&!gl.getSource('lapan-turn-arrow'))paintTurnArrow();
  if(routeRef===pending?.route&&gl.getLayer('lapan-route-line')&&gl.isSourceLoaded?.('lapan-route'))progress(null);
 });gl.on('dragstart',()=>{following=false;$('locate').textContent='⌖';$('locate').title='Resume following your vehicle'});gl.on('error',e=>{if(!ready&&e.error?.message?.includes('WebGL'))fallback()});gl.getCanvas().addEventListener('webglcontextlost',fallback,{once:true})}catch(e){fallback("3D is unavailable in this browser; using the 2D map")}}
 let finishKind=null;
@@ -201,14 +268,41 @@ function drawFinishFlag(point){
  }
  finishFlag.setLngLat(point);
 }
+let turnArrow=null,paintedTurnSkin;
+function paintTurnArrow(){
+ if(!ready||!gl||!gl.getSource('lapan-route'))return;
+ const source=gl.getSource('lapan-turn-arrow');
+ if(source){
+  source.setData(turnArrow||{type:'FeatureCollection',features:[]});
+  if(turnArrow&&paintedTurnSkin!==sunset()){
+   const {fill,outline}=turnArrowColors();
+   gl.setPaintProperty('lapan-turn-casing','line-color',outline);
+   gl.setPaintProperty('lapan-turn-shaft','line-color',fill);
+   gl.setPaintProperty('lapan-turn-head','fill-color',fill);
+   gl.setPaintProperty('lapan-turn-head','fill-outline-color',outline);
+   paintedTurnSkin=sunset();
+  }
+  return;
+ }
+ if(!turnArrow||gl.isStyleLoaded&&!gl.isStyleLoaded())return;
+ gl.addSource('lapan-turn-arrow',{type:'geojson',data:turnArrow});
+ const {fill,outline}=turnArrowColors();
+ paintedTurnSkin=sunset();
+ for(const [id,color,width] of [['casing',outline,6.5],['shaft',fill,4]]){
+  gl.addLayer({id:'lapan-turn-'+id,type:'line',source:'lapan-turn-arrow',filter:['==',['geometry-type'],'LineString'],
+   layout:{'line-cap':'butt','line-join':'round'},paint:{'line-color':color,'line-width':width}});
+ }
+ gl.addLayer({id:'lapan-turn-head',type:'fill',source:'lapan-turn-arrow',
+  filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':fill,'fill-outline-color':outline}});
+}
 function drawCongestion(route){
  if(!gl||!ready)return;
  const data=trafficAhead(route,drawnDistance,true);
  if(gl.getSource('lapan-congestion'))gl.getSource('lapan-congestion').setData(data);
  else{
   gl.addSource('lapan-congestion',{type:'geojson',data});
-  gl.addLayer({id:'lapan-congestion-line',type:'line',source:'lapan-congestion',filter:['!', ['has','community']],layout:{'line-cap':'butt','line-join':'round'},paint:{'line-color':['get','color'],'line-width':7}});
-  gl.addLayer({id:'lapan-community-traffic-line',type:'line',source:'lapan-congestion',filter:['has','community'],layout:{'line-cap':'butt','line-join':'round'},paint:{'line-color':['get','color'],'line-width':7,'line-dasharray':[1.5,.75]}});
+  gl.addLayer({id:'lapan-congestion-line',type:'line',source:'lapan-congestion',filter:['!', ['has','community']],layout:{'line-cap':'butt','line-join':'round'},paint:{'line-color':['get','color'],'line-width':8.4}});
+  gl.addLayer({id:'lapan-community-traffic-line',type:'line',source:'lapan-congestion',filter:['has','community'],layout:{'line-cap':'butt','line-join':'round'},paint:{'line-color':['get','color'],'line-width':8.4,'line-dasharray':[1.5,.75]}});
  }
 }
 root.LapanTrafficColors?.subscribe(route=>{if(active&&route===routeRef)drawCongestion(route)});
@@ -237,7 +331,7 @@ function draw(p,route,first=false){if(!ready||!active)return;const raw=[p.coords
 const routeAligned=snapped&&math.distance(target,matchedPoint)<8;
 if(routeAligned)target.splice(0,2,...matchedPoint);
 const previous=rendered||target,moved=math.distance(previous,target);let nextHeading=Number.isFinite(p.coords.heading)&&Number.isFinite(speed)&&speed>2?p.coords.heading:moved>4?math.bearing(previous,target):heading||near.bearing;nextHeading=math.angle(heading,nextHeading);if(moved<3&&(!Number.isFinite(speed)||speed<1))target.splice(0,2,...previous);const now=performance.now(),ms=motion()||first||!rendered||resetAnimation?0:Math.min(1400,Math.max(600,now-lastTime));lastTime=now;resetAnimation=false;const fromHeading=heading;heading=first?nextHeading:fromHeading+(nextHeading-fromHeading)*0.65;
-if((routeRef!==route||!gl.getSource('lapan-route'))&&(!gl.isStyleLoaded||gl.isStyleLoaded())){routeRef=route;drawFinishFlag(route.geometry.coordinates.at(-1));const geo=routeAhead(drawnDistance);if(gl.getSource('lapan-route'))gl.getSource('lapan-route').setData(geo);else{gl.addSource('lapan-route',{type:'geojson',data:geo});gl.addLayer({id:'lapan-route-halo',type:'line',source:'lapan-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':sunset()?'#ffe2d6':'#fff','line-width':12,'line-opacity':0.9}});gl.addLayer({id:'lapan-route-line',type:'line',source:'lapan-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':sunset()?'#ff6c9b':'#16bc68','line-width':7}})}drawCongestion(route)}
+if((routeRef!==route||!gl.getSource('lapan-route'))&&(!gl.isStyleLoaded||gl.isStyleLoaded())){routeRef=route;drawFinishFlag(route.geometry.coordinates.at(-1));const geo=routeAhead(drawnDistance);if(gl.getSource('lapan-route'))gl.getSource('lapan-route').setData(geo);else{gl.addSource('lapan-route',{type:'geojson',data:geo});gl.addLayer({id:'lapan-route-halo',type:'line',source:'lapan-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':sunset()?'#ffe2d6':'#fff','line-width':14.4,'line-opacity':0.9}});gl.addLayer({id:'lapan-route-line',type:'line',source:'lapan-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':sunset()?'#ff6c9b':'#16bc68','line-width':8.4}})}drawCongestion(route);paintTurnArrow()}
 cancelAnimationFrame(frame);const start=performance.now(),fromDistance=vehicleDistance;
 const animateOnRoute=routeAligned&&math.distance(previous,routeProgress.position(fromDistance))<8;
 function tick(time){if(!active||!marker)return;const t=ms?Math.min(1,(time-start)/ms):1,e=t*t*(3-2*t);rendered=[previous[0]+(target[0]-previous[0])*e,previous[1]+(target[1]-previous[1])*e];pointerBearing=snapped?near.bearing:fromHeading+(heading-fromHeading)*e;
@@ -247,7 +341,7 @@ function tick(time){if(!active||!marker)return;const t=ms?Math.min(1,(time-start
  marker.setLngLat(rendered);
  if(animateOnRoute||t===1)paintAhead(route,distance,time,t===1);
  updatePointerRotation();if(t<1)frame=requestAnimationFrame(tick);else frame=null}tick(start);if(following){const opts={center:target,zoom:tilt?17.3:16.5,pitch:tilt?52:0,bearing:heading,offset:root.LapanNavLayout?.cameraOffset(gl.getContainer().getBoundingClientRect())||[0,tilt?Math.min(130,gl.getContainer().clientHeight*.16):Math.min(90,gl.getContainer().clientHeight*.12)],duration:ms,easing:t=>t*t*(3-2*t)};gl.easeTo(opts)}$('driveSpeed').textContent=Number.isFinite(speed)&&speed>=0?String(Math.round(speed*3.6)):'—';$('driveMode').disabled=false}
-root.LapanDrive={update(p,route){if(!route?.geometry?.coordinates?.length)return;
+root.LapanDrive={turnArrowColors,turnArrow:math.turnArrow,setTurnArrow(data){turnArrow=data;paintTurnArrow()},update(p,route){if(!route?.geometry?.coordinates?.length)return;
  const coords=route.geometry.coordinates;
  if(coords!==progressGeometry){
   progressGeometry=coords;routeProgress=math.routeProgress(coords);
@@ -257,7 +351,7 @@ root.LapanDrive={update(p,route){if(!route?.geometry?.coordinates?.length)return
  matchedDistance=routeProgress.update([p.coords.longitude,p.coords.latitude],p.coords.accuracy||0);
  resetAnimation||=routeProgress.rejoined;
  if(!active||routeRef!==route)progress('Drawing route…');active=true;pending={p,route};const raw=[p.coords.longitude,p.coords.latitude];if(!gl&&!rendererFailed)init(raw);if(ready){document.body.classList.add('drive-ready');const box=gl.getContainer();if(box.clientWidth===driveWidth&&box.clientHeight===driveHeight)draw(p,route,!rendered)}},remaining(route){return route.geometry?.coordinates===progressGeometry?routeProgress.remaining(matchedDistance):route.geometry?.coordinates},
- trafficAhead(route,refresh){return route.geometry?.coordinates===progressGeometry?trafficAhead(route,matchedDistance,refresh):root.LapanTrafficColors?.features(route)},stop(){progress(null);active=false;
+ trafficAhead(route,refresh){return route.geometry?.coordinates===progressGeometry?trafficAhead(route,matchedDistance,refresh):root.LapanTrafficColors?.features(route)},stop(){progress(null);active=false;turnArrow=null;paintTurnArrow();
  progressGeometry=null;routeProgress=null;matchedDistance=drawnDistance=vehicleDistance=0;trimTraffic=null;trafficData=null;resetAnimation=false;rendererFailed=false;pending=null;rendered=null;routeRef=null;finishFlag?.remove();finishFlag=null;lastTime=0;heading=0;following=true;cancelAnimationFrame(frame);gl?.stop();document.body.classList.remove('drive-ready');$('driveSpeed').textContent='—'},reportMap(){return active&&ready?gl:null},isReady(){return active&&ready},resize(){if(ready&&active&&resizeDrive()){if(following&&pending)draw(pending.p,pending.route,true);root.requestAnimationFrame?.(collapseCredits)}},suspendGestures(){
  const current=gl;
  if(!current)return;

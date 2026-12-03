@@ -6,19 +6,34 @@ const planningBasemap=$('planningBasemap');
 const updatePlanningBasemap=planningBasemap&&baseMap?.getMaplibreMap
  ?window.LapanMapAppearance?.bindSatellite?.(baseMap.getMaplibreMap(),planningBasemap):null;
 
-let congestionLayer=null,remainingLayer=null,lastRemaining=null;
+let congestionLayer=null,remainingLayer=null,lastRemaining=null,turnArrowLayer=null;
+function showTurnArrow(data){
+ window.LapanDrive?.setTurnArrow?.(data);
+ if(turnArrowLayer){map.removeLayer(turnArrowLayer);turnArrowLayer=null}
+ window.LapanSignals?.setTurnArrow?.(data);
+ if(!data)return;
+ const {fill,outline}=window.LapanDrive.turnArrowColors();
+ turnArrowLayer=L.layerGroup([
+  L.geoJSON(data,{interactive:false,filter:feature=>feature.geometry.type==='LineString',
+   style:{color:outline,weight:6.5,lineCap:'butt',lineJoin:'round'}}),
+  L.geoJSON(data,{interactive:false,style:feature=>feature.geometry.type==='Polygon'?
+   {color:outline,weight:1.5,fillColor:fill,fillOpacity:1,lineJoin:'round'}:
+   {color:fill,weight:4,lineCap:'butt',lineJoin:'round'}})
+ ]).addTo(map);
+}
 function drawRemaining(){
  const route=routes[selected],path=route&&window.LapanDrive?.remaining?.(route);
  if(!path||path===lastRemaining)return;
  lastRemaining=path;
  if(!remainingLayer){
-  remainingLayer=L.polyline([],{color:'var(--planning-selected, #175b48)',weight:7,lineCap:'butt',interactive:false}).addTo(map);
+  remainingLayer=L.polyline([],{color:'var(--planning-selected, #175b48)',weight:8.4,lineCap:'butt',interactive:false}).addTo(map);
   document.body.classList.add('route-ahead-visible');
  }
  remainingLayer.setLatLngs(path.map(([lng,lat])=>[lat,lng]));
  drawCongestion(false);
 }
 function clearRemaining(){
+ showTurnArrow(null);
  if(remainingLayer){map.removeLayer(remainingLayer);remainingLayer=null}
  lastRemaining=null;
  document.body.classList.remove('route-ahead-visible');
@@ -27,7 +42,8 @@ function drawCongestion(refresh=true){
  const route=routes[selected];
  const data=remainingLayer&&route?window.LapanDrive?.trafficAhead?.(route,refresh):window.LapanTrafficColors?.features(route);
  if(congestionLayer){map.removeLayer(congestionLayer);congestionLayer=null}
- if(data?.features.length)congestionLayer=L.geoJSON(data,{style:f=>({color:f.properties.color,weight:7,opacity:1,lineCap:'butt',dashArray:f.properties.community?'10 5':null,className:'route-congestion'}),interactive:false}).addTo(map);
+ if(data?.features.length)congestionLayer=L.geoJSON(data,{style:f=>({color:f.properties.color,weight:remainingLayer?8.4:7,opacity:1,lineCap:'butt',dashArray:f.properties.community?'10 5':null,className:'route-congestion'}),interactive:false}).addTo(map);
+ turnArrowLayer?.eachLayer(layer=>layer.bringToFront());
 }
 window.LapanTrafficColors?.subscribe(route=>{if(route===routes[selected])drawCongestion()});
 const status=t=>$('status').textContent=t;
@@ -218,7 +234,7 @@ shareDirectionReport.onclick=async()=>{
   setNavText(directionReportStatus,'Copy the selected report to share it.');
  }
 };
-function showNav(title,message,step,followingStep){document.body.classList.toggle('nav-arrived',title==='You have arrived');if(title==='GPS guidance active')rememberDirection(step,message,routes[selected]);$('exitArrival').classList.toggle('hidden',title!=='You have arrived');const continueButton=$('continueRvTrip');continueButton.hidden=!rvStop||continueButton.disabled;const progress=$('navigationProgress');if(progress&&title==='Finding your location…'){progress.textContent='Finding GPS…';progress.hidden=false}if(progress&&(title==='Location unavailable'||title==='You have arrived'))progress.hidden=true;if(!navView){navView=true;window.requestAnimationFrame?.(()=>map.invalidateSize());}setNavText($('navDestination'),activeDestination()?.[0]||'Your destination');$('navRvTarget').hidden=!rvStop;setNavText($('navRvStopName'),rvStop?.[0]||'');setNavText($('navRvFinalName'),rvStop?chosen.destination[0]:'');$('landscapeRvTarget').hidden=!rvStop;setNavText($('landscapeRvFinal'),rvStop?chosen.destination[0]:'');{const trip=window.LapanETA?.text(routes[selected])||(routes[selected]?duration(routes[selected].duration)+' · '+(routes[selected].distance/1000).toFixed(1)+' km planned':'Route guidance');if(window.LapanDriveUI)window.LapanDriveUI.paintTrip($('navTrip'),trip);else setNavText($('navTrip'),trip)}$('navpanel').dataset.mode=title==='GPS guidance active'?'active':'status';$('navpanel').classList.remove('hidden');if(!document.body.classList.contains('guiding')){document.body.classList.add('guiding');updatePlanningBasemap?.(true)}setNavText(navTitle,title);if(step&&window.LapanDirections?.render)window.LapanDirections.render($('nextturn'),step,message);else setNavText($('nextturn'),message);renderNextTurnPreview(followingStep)}
+function showNav(title,message,step,followingStep,turnArrow=null){showTurnArrow(turnArrow);document.body.classList.toggle('nav-arrived',title==='You have arrived');if(title==='GPS guidance active')rememberDirection(step,message,routes[selected]);$('exitArrival').classList.toggle('hidden',title!=='You have arrived');const continueButton=$('continueRvTrip');continueButton.hidden=!rvStop||continueButton.disabled;const progress=$('navigationProgress');if(progress&&title==='Finding your location…'){progress.textContent='Finding GPS…';progress.hidden=false}if(progress&&(title==='Location unavailable'||title==='You have arrived'))progress.hidden=true;if(!navView){navView=true;window.requestAnimationFrame?.(()=>map.invalidateSize());}setNavText($('navDestination'),activeDestination()?.[0]||'Your destination');$('navRvTarget').hidden=!rvStop;setNavText($('navRvStopName'),rvStop?.[0]||'');setNavText($('navRvFinalName'),rvStop?chosen.destination[0]:'');$('landscapeRvTarget').hidden=!rvStop;setNavText($('landscapeRvFinal'),rvStop?chosen.destination[0]:'');{const trip=window.LapanETA?.text(routes[selected])||(routes[selected]?duration(routes[selected].duration)+' · '+(routes[selected].distance/1000).toFixed(1)+' km planned':'Route guidance');if(window.LapanDriveUI)window.LapanDriveUI.paintTrip($('navTrip'),trip);else setNavText($('navTrip'),trip)}$('navpanel').dataset.mode=title==='GPS guidance active'?'active':'status';$('navpanel').classList.remove('hidden');if(!document.body.classList.contains('guiding')){document.body.classList.add('guiding');updatePlanningBasemap?.(true)}setNavText(navTitle,title);if(step&&window.LapanDirections?.render)window.LapanDirections.render($('nextturn'),step,message);else setNavText($('nextturn'),message);renderNextTurnPreview(followingStep)}
 function closeDrivingDialogs(){
  for(const id of ['reportDialog','wrongDirectionDialog','shareLinkDialog','voiceDialog','stopsDialog']){
   const dialog=$(id);
@@ -306,7 +322,7 @@ if(routes[selected].geometry?.coordinates?.length>1)road.distance=nearestRoad(po
 if(road.distance>Math.max(40,accuracy*1.5)||rerouteBusy){clearTrafficOffer();window.LapanETA?.suspend?.()}else window.LapanETA?.update(p,routes[selected]);
 if(road.distance>Math.max(40,accuracy*1.5)){
  if(rerouteBusy){showNav('Replanning…','Finding a new route from your current location.');return}
- if(rerouteRetry)return; // Preserve the real retry reason/countdown instead of overwriting it every GPS fix.
+ if(rerouteRetry){showTurnArrow(null);return} // Preserve the real retry reason/countdown instead of overwriting it every GPS fix.
  if(accuracy>80){offRouteSince=0;rerouteMisses=0;showNav('GPS signal is weak','Waiting for a more accurate position before changing your route.');return}
  window.LapanVoice?.cancel();rerouteMisses++;if(!offRouteSince)offRouteSince=Date.now();
  const confirmed=lastFixFirst&&road.distance>150&&accuracy<=50||rerouteMisses>=3&&Date.now()-offRouteSince>=2500;
@@ -314,7 +330,7 @@ if(road.distance>Math.max(40,accuracy*1.5)){
  showNav('Checking your route…','Checking the GPS position before changing your route.');$('replan').classList.add('hidden');return
 }if(rerouteBusy){showNav('Replanning…','Finding a new route from your current location.');return}
 if(rerouteRetry){clearTimeout(rerouteRetry);rerouteRetry=null;rerouteFailures=0}
-rerouteMisses=0;offRouteSince=0;$('replan').classList.add('hidden');navProgress=Math.max(navProgress,road.index);const next=Math.min(navProgress+1,steps.length-1),s=steps[next],target=s.maneuver.location,remaining=map.distance(pos,[target[1],target[0]]);if(next===steps.length-1&&remaining<30){finishArrival(dest);return}checkTrafficOffer(pos,accuracy);const text=instruction(s);showNav('GPS guidance active',(remaining<1000?Math.round(remaining)+' m':(remaining/1000).toFixed(1)+' km')+' · '+text,s,steps[next+1]);const voiceStage=remaining>500?0:remaining>200?1:remaining>50?2:3,voiceKey=next+':'+voiceStage;if((spoken===-1||spoken.next!==next||voiceStage>spoken.stage)&&$('voice').value!=='off'){const announcement=window.LapanDirections?.prompt?.(s,remaining)||text;if(window.LapanVoice?.instruction(announcement,voiceKey,voiceStage,()=>window.LapanDirections.prompt({...s,ref:'',exits:''},remaining),s))spoken={next,stage:voiceStage}}};
+rerouteMisses=0;offRouteSince=0;$('replan').classList.add('hidden');navProgress=Math.max(navProgress,road.index);const next=Math.min(navProgress+1,steps.length-1),s=steps[next],target=s.maneuver.location,remaining=map.distance(pos,[target[1],target[0]]);if(next===steps.length-1&&remaining<30){finishArrival(dest);return}checkTrafficOffer(pos,accuracy);const text=instruction(s);showNav('GPS guidance active',(remaining<1000?Math.round(remaining)+' m':(remaining/1000).toFixed(1)+' km')+' · '+text,s,steps[next+1],window.LapanDrive?.turnArrow?.(steps[next-1],s,remaining));const voiceStage=remaining>500?0:remaining>200?1:remaining>50?2:3,voiceKey=next+':'+voiceStage;if((spoken===-1||spoken.next!==next||voiceStage>spoken.stage)&&$('voice').value!=='off'){const announcement=window.LapanDirections?.prompt?.(s,remaining)||text;if(window.LapanVoice?.instruction(announcement,voiceKey,voiceStage,()=>window.LapanDirections.prompt({...s,ref:'',exits:''},remaining),s))spoken={next,stage:voiceStage}}};
 function acquireGPS(){releaseGPS();const generation=gpsGeneration;navAcquireAt=Date.now();
 navDeadline=setTimeout(()=>{if(generation!==gpsGeneration||document.visibilityState==='hidden')return;failNavigation('No GPS response yet. Check that location services are on and allow location access for this site, then retry.',session)},18000);
 navigator.geolocation.getCurrentPosition(p=>{if(session!==navSession||generation!==gpsGeneration||document.visibilityState==='hidden')return;onFix(p);if(session!==navSession||navTitle.textContent==='You have arrived')return;watch=navigator.geolocation.watchPosition(p=>{if(generation===gpsGeneration)onFix(p)},e=>{if(generation===gpsGeneration&&document.visibilityState!=='hidden')gpsError(e,session)},{enableHighAccuracy:true,timeout:12000,maximumAge:1000});navFreshness=setInterval(()=>{if(session===navSession&&generation===gpsGeneration&&document.visibilityState!=='hidden'&&!navBackground&&Date.now()-Math.max(lastFix,navAcquireAt)>20000)failNavigation('The GPS signal stopped updating. Retry when your device has a clear signal.',session)},5000)},e=>{if(generation===gpsGeneration&&document.visibilityState!=='hidden')gpsError(e,session)},{enableHighAccuracy:true,timeout:12000,maximumAge:0})}

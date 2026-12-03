@@ -306,7 +306,8 @@ async function search(category, use = rvUse, forDestination = false){
   }
   if(!isRv) setSource(data.source);
   if(isRv){
-   message(data.items.length ? data.items.length+' RV stops in Malaysia · by state, then name' : 'No listed RV stops match this filter.');
+   data.items.sort((a,b)=>a.distance-b.distance);
+   message(data.items.length ? data.items.length+' RV stops in Malaysia · closest first' : 'No listed RV stops match this filter.');
   }else message(data.items.length ? data.items.length + ' places near ' + origin.label + ' · closest first'
    : 'No mapped places found within ' + data.radius / 1000 + ' km. Try another category.');
   for(const item of data.items) renderStop(item, origin, isRv, picker);
