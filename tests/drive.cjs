@@ -33,6 +33,41 @@ assert.equal(ahead[3].properties.community,true);
 assert.ok(Math.abs(ahead[3].geometry.coordinates[0][0]-101.0007)<1e-9,'a community band is clipped at the vehicle');
 assert.equal(traffic(1000).features.length,0,'passed traffic bands disappear');
 const step=(coordinates,type='turn',modifier='left')=>({geometry:{coordinates},maneuver:{type,modifier}});
+const roundaboutPoints=[[101,3],[101.002,3],[101.0022,3.0001],[101.0023,3.0003],[101.0023,3.001],[101.0023,3.003]];
+const roundaboutRoute={geometry:{coordinates:roundaboutPoints},legs:[{steps:[
+ step(roundaboutPoints.slice(0,2),'depart'),step(roundaboutPoints.slice(1,4),'roundabout'),
+ step(roundaboutPoints.slice(3),'exit roundabout'),step(roundaboutPoints.slice(-1),'arrive')
+]}]};
+const roundaboutProgress=math.routeProgress(roundaboutPoints,roundaboutRoute.legs);
+assert.equal(roundaboutProgress.nearManeuver(100),false);
+assert.equal(roundaboutProgress.nearManeuver(145),true,'zoom within 90 metres on the approach');
+assert.equal(roundaboutProgress.nearManeuver(270),true,'stay zoomed through the roundabout');
+assert.equal(roundaboutProgress.nearManeuver(310),false,'return to normal zoom after the marked exit');
+const combinedProgress=math.routeProgress(roundaboutPoints,[{steps:[
+ step(roundaboutPoints.slice(0,2),'depart'),step(roundaboutPoints.slice(1),'roundabout'),step(roundaboutPoints.slice(-1),'arrive')
+]}]);
+assert.equal(combinedProgress.nearManeuver(270),true,'handle a single combined roundabout maneuver');
+assert.equal(combinedProgress.nearManeuver(335),false,'a long outbound road does not prolong the zoom');
+const nextRoundabout=math.routeProgress(roundaboutPoints,[{steps:[
+ step(roundaboutPoints.slice(0,2),'depart'),step(roundaboutPoints.slice(1,4),'rotary'),
+ step(roundaboutPoints.slice(3,4),'exit rotary'),step(roundaboutPoints.slice(4),'roundabout turn'),
+ step(roundaboutPoints.slice(-1),'arrive')
+]}]);
+assert.equal(nextRoundabout.nearManeuver(310),true,'stay zoomed when the next roundabout is already close');
+const turnPoints=[[101,3],[101.002,3],[101.002,3.002],[101.003,3.002],[101.003,3.001],[101.003,2.998]];
+const turnRoute={geometry:{coordinates:turnPoints},legs:[{steps:[
+ step(turnPoints.slice(0,2),'depart'),step(turnPoints.slice(1,3),'turn','left'),
+ step(turnPoints.slice(2,4),'turn','uturn'),step(turnPoints.slice(3),'continue','straight'),
+ step(turnPoints.slice(-1),'arrive')
+]}]};
+const turnProgress=math.routeProgress(turnPoints,turnRoute.legs);
+assert.equal(turnProgress.nearManeuver(150),false,'keep normal zoom before the turn approach');
+assert.equal(turnProgress.nearManeuver(165),true,'zoom on approach to a normal turn');
+assert.equal(turnProgress.nearManeuver(240),true,'stay close as the car straightens on the new road');
+assert.equal(turnProgress.nearManeuver(255),false,'restore zoom shortly after the turn');
+assert.equal(turnProgress.nearManeuver(475),true,'give a U-turn room to finish');
+assert.equal(turnProgress.nearManeuver(490),false,'restore zoom after the U-turn');
+assert.equal(turnProgress.nearManeuver(550),false,'keep normal zoom for a straight instruction');
 const junction=[101,3], approach=step([[101,2.999],junction],'depart');
 const exit=step([junction,[100.9999,3],[100.999,3.0002]]);
 const arrow=math.turnArrow(approach,exit,30);
@@ -69,7 +104,7 @@ assert.equal(overlapsArrow({x:30,y:80},[]),false,'restore signals when the arrow
 const triangle=[{x:0,y:0},{x:100,y:0},{x:50,y:100},{x:0,y:0}];
 assert.equal(overlapsArrow({x:50,y:30},[triangle],triangle),true,'clear a signal inside the filled triangle');
 const vm=require('node:vm'),fs=require('node:fs');
-let now=0,raf=[],layers=[],eases=[],markerPos,markerRotation,markerAlignment,finishPoint,finishClass,finishRemoved=false,finishCount=0,mapOptions,resolution,styleLoaded=true;
+let now=0,raf=[],layers=[],eases=[],markerPos,markerRotation,markerAlignment,finishPoint,finishClass,finishRemoved=false,finishCount=0,mapOptions,resolution,styleLoaded=true,portrait=false;
 const els={};
 const el=id=>els[id]??={textContent:'',title:'',disabled:false,classList:{add(){},remove(){}},setAttribute(key,value){this[key]=value},addEventListener(){},clientWidth:390,clientHeight:800};
 const events={},sources={},preferences=new Map();
@@ -118,7 +153,7 @@ const ctx={
  LapanTrafficColors:{features:()=>trafficFeatures,subscribe:fn=>trafficListener=fn},
  document:{documentElement:{dataset:{skin:'classic'}},getElementById:el,createElement:()=>({setAttribute(){},append(){}}),body:{classList:{add(){},remove(){}}}},
  maplibregl:{Map:GL,Marker},localStorage:{getItem:key=>preferences.get(key),setItem:(key,value)=>preferences.set(key,value)},
- devicePixelRatio:3,addEventListener(){},matchMedia:()=>({matches:false}),performance:{now:()=>now},
+ devicePixelRatio:3,addEventListener(){},matchMedia:query=>({get matches(){return query==='(orientation: portrait)'&&portrait}}),performance:{now:()=>now},
  requestAnimationFrame(fn){raf.push(fn);return raf.length},cancelAnimationFrame(){},setTimeout(){return 1},clearTimeout(){},Math,Number
 };
 ctx.window=ctx;
@@ -253,6 +288,49 @@ els.navigationView.value='3d';
 els.navigationView.onchange();
 vm.runInContext(source,ctx);
 assert.equal(els.navigationView.value,'3d','More options restores the saved driving view');
+portrait=true;
 ctx.LapanDrive.update(fix(101),route);
-assert.equal(mapOptions.pitch,52,'a saved 3D choice is used at the next startup');
+assert.equal(mapOptions.pitch,60,'3D starts with the forward-looking pitch in portrait');
 assert.equal(mapOptions.pixelRatio,2);
+events.load();
+ctx.LapanDrive.update(fix(101),roundaboutRoute);
+assert.equal(eases.at(-1).zoom,17.3);
+assert.equal(eases.at(-1).pitch,60);
+now+=1000;
+ctx.LapanDrive.update(fix(101.0015),roundaboutRoute);
+assert.equal(eases.at(-1).zoom,18.2,'portrait 3D zooms in on the approach');
+assert.equal(eases.at(-1).pitch,60,'zooming preserves the portrait 3D pitch');
+assert.equal(eases.at(-1).duration,1000,'zoom eases with GPS camera motion');
+portrait=false;
+ctx.LapanDrive.resize();
+assert.equal(eases.at(-1).pitch,52,'3D returns to the usual pitch in landscape');
+portrait=true;
+ctx.LapanDrive.resize();
+assert.equal(eases.at(-1).pitch,60,'rotating back restores the portrait 3D pitch');
+ctx.LapanDrive.toggle();
+assert.equal(eases.at(-1).zoom,17.4,'portrait 2D also zooms in');
+assert.equal(eases.at(-1).pitch,0,'portrait 2D stays flat');
+portrait=false;
+ctx.LapanDrive.resize();
+assert.equal(eases.at(-1).zoom,16.5,'landscape uses the normal zoom');
+portrait=true;
+ctx.LapanDrive.resize();
+assert.equal(eases.at(-1).zoom,17.4,'returning to portrait resumes the roundabout zoom');
+events.dragstart();
+const beforePan=eases.length;
+now+=1000;
+ctx.LapanDrive.update(fix(101.002),roundaboutRoute);
+assert.equal(eases.length,beforePan,'automatic zoom respects a manually panned map');
+ctx.LapanDrive.recenter();
+assert.equal(eases.at(-1).zoom,17.4);
+now+=1000;
+ctx.LapanDrive.update({coords:{...fix(101.0023).coords,latitude:3.00032}},roundaboutRoute);
+assert.equal(eases.at(-1).zoom,17.4,'stay close at the exit');
+now+=1000;
+ctx.LapanDrive.update({coords:{...fix(101.0023).coords,latitude:3.0007}},roundaboutRoute);
+assert.equal(eases.at(-1).zoom,16.5,'restore the normal zoom after completing the exit');
+ctx.LapanDrive.update(fix(101.0016),turnRoute);
+assert.equal(eases.at(-1).zoom,17.4,'portrait camera zooms near a regular turn on a new route');
+now+=1000;
+ctx.LapanDrive.update({coords:{...fix(101.002).coords,latitude:3.0004}},turnRoute);
+assert.equal(eases.at(-1).zoom,16.5,'portrait camera returns to normal after a regular turn');

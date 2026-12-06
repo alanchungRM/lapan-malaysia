@@ -2,6 +2,17 @@
 
 Public feature updates and fixes. Dates use Malaysia time.
 
+## [1.0.50] — 2026-12-06
+
+A clearer view of turns in portrait navigation
+
+### Improved
+
+- In portrait 2D and 3D navigation, the map zooms in as you approach turns, U-turns and roundabouts, then returns to the usual zoom after the maneuver.
+- Portrait 3D navigation uses a 60° camera tilt to show more of the road ahead.
+
+[GitHub history](https://github.com/alanchungRM/lapan-malaysia/commits/main/)
+
 ## [1.0.49] — 2026-12-03
 
 Clearer turns and closer RV stops

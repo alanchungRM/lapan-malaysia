@@ -49,9 +49,9 @@ window.LapanTrafficColors?.subscribe(route=>{if(route===routes[selected])drawCon
 const status=t=>$('status').textContent=t;
 function followLeaflet(pos,animate=true){
  const offset=window.LapanNavLayout?.cameraOffset(map.getContainer().getBoundingClientRect());
- const zoom=16;
+ const zoom=window.LapanDrive?.isManeuverZoom()?17:16;
  const center=offset?map.unproject(map.project(pos,zoom).subtract(L.point(offset)),zoom):pos;
- if(map.getZoom()!==zoom)map.setView(center,zoom);
+ if(map.getZoom()!==zoom)map.setView(center,zoom,{animate:animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches});
  else map.panTo(center,{animate,duration:0.8});
 }
 function marker(p,end){const label=document.createElement('span');label.textContent=p[0];const icon=end?{className:'route-finish-flag',iconSize:[32,30],iconAnchor:[5,30]}:{className:'',html:'<div class="marker"></div>',iconSize:[22,22],iconAnchor:[11,11]};return L.marker([p[1],p[2]],{icon:L.divIcon(icon),title:p[0],zIndexOffset:end?1200:0}).addTo(map).bindPopup(label)}
