@@ -73,13 +73,20 @@ const bayuLautSignalPositions=[
  [101.45077,2.97907], // Southwest
  [101.45090,2.97907], // Southeast
 ];
+// Two rows on the divided approach south of Jalan Pandamaran, per the annotated map.
+const bayuLautApproachSignalPositions=[
+ [101.45078,2.97770], // Upper row, west carriageway
+ [101.45090,2.97770], // Upper row, east carriageway
+ [101.45078,2.97738], // Lower row, west carriageway
+ [101.45090,2.97738], // Lower row, east carriageway
+];
 function signalPositions(points){
  // Replace any bundled marker in the junction footprint, including the old central pin.
  const otherSignals=points.filter(([lng,lat])=>!(
   (lng>=101.45068&&lng<=101.45106&&lat>=2.97465&&lat<=2.97490)||
   (lng>=101.45068&&lng<=101.45100&&lat>=2.97903&&lat<=2.97938)
  ));
- return [...otherSignals,...delimaSignalPositions,...bayuLautSignalPositions];
+ return [...otherSignals,...delimaSignalPositions,...bayuLautSignalPositions,...bayuLautApproachSignalPositions];
 }
 fetch('/signals.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{points=signalPositions(d.points);loaded=true;$('signalInfo').textContent='Mapped locations only · zoom in to see icons. No live red/green status. Data: '+(d.dataThrough||'date unavailable').slice(0,10)+'. Coverage may be incomplete.';refresh()}).catch(()=>{$('signalInfo').textContent='Traffic-light locations could not load. Refresh to retry.'});
 })(typeof window==='object'?window:globalThis);
