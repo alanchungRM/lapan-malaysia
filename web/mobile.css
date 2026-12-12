@@ -618,7 +618,7 @@ body.guiding :is(#planningMapTools,#satelliteCredit){display:none}
 
 #reportWrongDirection{--report-accent:#9ee3c3;--report-icon-surface:#163c36;flex-direction:row;gap:10px;min-height:56px}
 #wrongDirectionDialog .report-body{padding-bottom:4px}
-#wrongDirectionStep,#wrongDirectionPreview{width:100%;min-height:44px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#172738);color:var(--ink);font:inherit}
+#directionIssue,#directionExpected,#wrongDirectionStep,#wrongDirectionPreview{width:100%;min-height:44px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#172738);color:var(--ink);font:inherit}
 #wrongDirectionPreview{resize:vertical}
 
 body.guiding.route-ahead-visible .planning-route{visibility:hidden}

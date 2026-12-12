@@ -1,6 +1,17 @@
 // Bahasa Malaysia for Lapan. Each key is the exact English text; {name} marks a value that is kept. Entries equal to their key are intentionally the same in both languages.
 // Terms follow everyday Malaysian usage: laluan (route), had laju (speed limit), km/j, lebuh raya, Skrin Utama. A native speaker should review before release.
 window.LapanI18n.add({
+"Wrong turn or exit":"Salah belokan atau susur keluar",
+"Turn is prohibited":"Belokan dilarang",
+"Road closed or inaccessible":"Jalan ditutup atau tidak boleh dilalui",
+"Instruction too early or late":"Arahan terlalu awal atau lewat",
+"Unclear guidance":"Arahan kurang jelas",
+"Other":"Lain-lain",
+"What went wrong?":"Apakah masalahnya?",
+"Choose a reason (optional)":"Pilih sebab (pilihan)",
+"Which turn, road or exit did you expect? (optional)":"Belokan, jalan atau susur keluar manakah yang anda jangkakan? (pilihan)",
+"Expected guidance":"Panduan yang dijangkakan",
+
 "Esri imagery unavailable. Showing EOX satellite imagery.":"Imej Esri tidak tersedia. Imej satelit EOX dipaparkan.",
 "Planning map view":"Paparan peta perancangan",
 "Satellite":"Satelit",

@@ -140,3 +140,13 @@ assert.equal((await post('/api/reports',{kind:'crash',lat:7,lon:117})).status,50
 const broken={DB:{prepare(){throw Error('d1 down: secret detail')}}};const failed=await communityReports(new Request(ORIGIN+'/api/reports?lat=3&lon=101'),broken);assert.equal(failed.status,503);assert.ok(!(await failed.text()).includes('secret'));
 Date.now=realNow;
 console.log('PASS: anonymous reports (create, merge, read, fixed expiry), votes, validation, origin and size limits, rate limit, global cap, privacy of stored columns and database failure');
+const maneuver={...KL,provider:'TomTom',instruction:'Keep straight on'};
+const sendDirection=data=>post('/api/reports/direction',data);
+assert.equal((await sendDirection(maneuver)).status,201);
+assert.equal((await sendDirection({...maneuver,reason:'Wrong turn or exit',expected:'Take exit 12',platform:'Android app'})).status,201);
+assert.equal((await sendDirection({...maneuver,reason:'invalid'})).status,400);
+assert.equal((await sendDirection({...maneuver,expected:'a'.repeat(161)})).status,400);
+const diagnostics=db.raw.prepare('SELECT r.id,d.expected,d.platform FROM direction_reports r LEFT JOIN direction_report_details d ON d.report_id=r.id ORDER BY r.id').all();
+assert.deepEqual(diagnostics.map(row=>[row.expected,row.platform]),[[null,null],['Take exit 12','Android app']]);
+db.raw.exec('DELETE FROM direction_reports');
+assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM direction_report_details').get().n,0);

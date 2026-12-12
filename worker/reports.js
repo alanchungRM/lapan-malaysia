@@ -23,8 +23,10 @@ async function addCommunityVote(db,id,receipt,vote,now){
 }
 const directionReportRetention=7*86400;
 const directionReportProviders=new Set(['TomTom','Valhalla','OSRM','HERE','Unknown']);
+const directionReasons=new Set(["", "Wrong turn or exit", "Turn is prohibited", "Road closed or inaccessible", "Instruction too early or late", "Unclear guidance", "Other"]);
 async function ensureDirectionReports(db){
  await db.prepare('CREATE TABLE IF NOT EXISTS direction_reports (id INTEGER PRIMARY KEY, reported_at INTEGER NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, provider TEXT NOT NULL, instruction TEXT NOT NULL)').run();
+ await db.prepare('CREATE TABLE IF NOT EXISTS direction_report_details (report_id INTEGER PRIMARY KEY REFERENCES direction_reports(id) ON DELETE CASCADE, reason TEXT, expected TEXT, platform TEXT)').run();
 }
 async function receiveDirectionReport(request,db,now,json){
  if(request.method!=='POST')return json({error:'Method not allowed'},405);
@@ -42,7 +44,10 @@ async function receiveDirectionReport(request,db,now,json){
  }
  let body;
  try{body=JSON.parse(raw+decoder.decode())}catch{return json({error:'Invalid direction report'},400)}
- if(!body||typeof body!=='object'||Object.keys(body).some(key=>!['lat','lon','provider','instruction'].includes(key))||
+ if(!body||typeof body!=='object'||Object.keys(body).some(key=>!['lat','lon','provider','instruction','reason','expected','platform'].includes(key))||
+  !directionReasons.has(body.reason??'')||
+  (body.expected!==undefined&&(typeof body.expected!=='string'||body.expected.length>160))||
+  (body.platform!==undefined&&!['Android app','Web'].includes(body.platform))||
   !reportPoint(body.lat,body.lon)||!directionReportProviders.has(body.provider)||
   typeof body.instruction!=='string'||!body.instruction.trim()||body.instruction.length>500)
   return json({error:'Invalid direction report'},400);
@@ -50,7 +55,9 @@ async function receiveDirectionReport(request,db,now,json){
  const [,result]=await db.batch([
   db.prepare('DELETE FROM direction_reports WHERE reported_at<?').bind(now-directionReportRetention),
   db.prepare('INSERT INTO direction_reports (reported_at,lat,lon,provider,instruction) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM direction_reports WHERE reported_at>=?)<500 RETURNING id')
-   .bind(now,Number(body.lat.toFixed(6)),Number(body.lon.toFixed(6)),body.provider,body.instruction.trim(),now-86400)
+   .bind(now,Number(body.lat.toFixed(6)),Number(body.lon.toFixed(6)),body.provider,body.instruction.trim(),now-86400),
+  db.prepare('INSERT INTO direction_report_details (report_id,reason,expected,platform) SELECT last_insert_rowid(),?,?,? WHERE changes()=1')
+   .bind(body.reason||null,body.expected?.trim()||null,body.platform||null)
  ]);
  return result.results?.length?json({ok:true},201):json({error:'Direction reports are busy. Try again later.'},429);
 }

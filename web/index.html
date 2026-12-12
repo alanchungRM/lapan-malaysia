@@ -67,6 +67,10 @@
     <p>Review the maneuver pin and guidance details before sending. Send only when safely parked.</p>
     <label for="wrongDirectionStep">Instruction to report</label>
     <select id="wrongDirectionStep"><option value="latest">Latest instruction</option><option value="previous">Previous instruction</option></select>
+    <label for="directionIssue">What went wrong?</label>
+    <select id="directionIssue"><option value="">Choose a reason (optional)</option><option value="Wrong turn or exit">Wrong turn or exit</option><option value="Turn is prohibited">Turn is prohibited</option><option value="Road closed or inaccessible">Road closed or inaccessible</option><option value="Instruction too early or late">Instruction too early or late</option><option value="Unclear guidance">Unclear guidance</option><option value="Other">Other</option></select>
+    <label for="directionExpected">Which turn, road or exit did you expect? (optional)</label>
+    <input id="directionExpected" maxlength="160" autocomplete="off">
     <textarea id="wrongDirectionPreview" aria-label="Direction report preview" readonly rows="6" data-no-i18n></textarea>
     <p id="wrongDirectionStatus" role="status"></p>
     <button id="sendWrongDirection" class="primary" type="button">Send privately to Lapan</button>

@@ -159,6 +159,11 @@ function rememberDirection(step,message,route){
 
 const directionReportStep=$('wrongDirectionStep'),directionReportPreview=$('wrongDirectionPreview');
 const directionReportStatus=$('wrongDirectionStatus'),shareDirectionReport=$('shareWrongDirection');
+const directionIssue=$('directionIssue'),directionExpected=$('directionExpected');
+function directionDetails(){
+ return {reason:directionIssue.value,expected:directionExpected.value.trim(),
+  platform:navigator.userAgent.includes('LapanMy-Android/1')?'Android app':'Web'};
+}
 let directionReportSnapshot, directionReportSending=false;
 const sendDirectionReport=$('sendWrongDirection');
 function renderDirectionReport(){
@@ -175,15 +180,24 @@ function renderDirectionReport(){
   'Lapan Malaysia — '+t('Report wrong direction'),
   t('Routing provider')+': '+provider,
   t('Instruction')+': '+message,
+  ...(directionIssue.value?[t('What went wrong?')+' '+t(directionIssue.value)]:[]),
+  ...(directionExpected.value.trim()?[t('Expected guidance')+': '+directionExpected.value.trim()]:[]),
   'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(pin)
  ].join('\n');
 }
-directionReportStep.onchange=renderDirectionReport;
+function resetDirectionDetails(){
+ directionIssue.value='';
+ directionExpected.value='';
+ renderDirectionReport();
+}
+directionReportStep.onchange=resetDirectionDetails;
+directionIssue.onchange=renderDirectionReport;
+directionExpected.oninput=renderDirectionReport;
 $('reportWrongDirection').onclick=()=>{
  directionReportSnapshot={latest:latestDirection,previous:previousDirection};
  directionReportStep.value='latest';
  directionReportStep.options[1].disabled=!previousDirection;
- renderDirectionReport();
+ resetDirectionDetails();
  $('reportDialog').close();
  directionReportDialog.showModal();
 };
@@ -204,7 +218,7 @@ sendDirectionReport.onclick=async()=>{
  try{
   const response=await fetch('/api/reports/direction',{
    method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({lat,lon,provider,instruction:message.slice(0,500)})
+   body:JSON.stringify({lat,lon,provider,instruction:message.slice(0,500),...directionDetails()})
   });
   if(!response.ok)throw Error();
   if(directionReportSnapshot===snapshot){

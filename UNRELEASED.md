@@ -51,3 +51,5 @@ Owner approved the road-report countdown, themed place picker, clear starting po
 - Switch spoken directions when the app language changes during active navigation.
 
 - Update the Persiaran Delima / Persiaran Bayu Impian 2 junction for the new traffic signal and northbound turn-only restriction.
+
+- Wrong-direction reports can include a reason and the turn, road or exit the driver expected.
