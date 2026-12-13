@@ -10,7 +10,8 @@
       "Improved": [
         "Wrong-direction reports can now include an optional reason and the turn, road or exit you expected, making it easier to describe guidance issues.",
         "Quick Stops results have more space above the nearby-place and closest-first status line.",
-        "Added a reviewed local place listing and four mapped traffic-light markers."
+        "Added a reviewed local place listing and four mapped traffic-light markers.",
+        "Enhanced TomTom route geometry precision for improved route alignment, particularly at higher map zoom levels, while retaining live traffic information and turn-by-turn guidance."
       ],
       "Fixed": [
         "The navigation instruction panel sits closer to the top in portrait mode, with less space above it.",
