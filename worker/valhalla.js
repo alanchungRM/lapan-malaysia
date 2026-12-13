@@ -83,12 +83,17 @@ function normalizeValhallaTrip(trip, vehicle) {
     if (entry.toll === true && end > start) sections.push({sectionType:'TOLL',startPointIndex:start,endPointIndex:end});
     const [type, modifier] = mapped;
     const names = Array.isArray(entry.street_names) ? entry.street_names.map(valhallaText).filter(Boolean).slice(0, 6) : [];
-    const refs = names.filter(name => /^(?:[A-Z]{1,3}\s*\d+[A-Z]?|\d+)$/i.test(name));
+    const ramp = type === 'on ramp' || type === 'off ramp' || type === 'fork';
+    const branch = ramp ? valhallaSign(entry.sign?.exit_branch_elements).split(';') : [];
+    const refs = [...new Set([...names, ...branch].filter(name => /^(?:[A-Z]{1,3}\s*\d+[A-Z]?|\d+)$/i.test(name)))];
+    const toward = valhallaSign(entry.sign?.exit_toward_elements);
+    const exits = valhallaSign(entry.sign?.exit_number_elements);
     return {
       name:names.find(name => !refs.includes(name)) || '',
       ref:refs.join(';'),
-      exits:valhallaSign(entry.sign?.exit_number_elements),
-      destinations:valhallaSign(entry.sign?.exit_toward_elements),
+      exits,
+      destinations:toward,
+      guidanceText:ramp&&!exits?valhallaText(entry.instruction):'',
       distance:entry.length * 1000, duration:entry.time,
       instruction:'',
       geometry:{type:'LineString',coordinates:coordinates.slice(start, end + 1)},

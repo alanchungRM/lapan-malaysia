@@ -6,7 +6,17 @@ function ordinal(n){const x=n%100;return n+(x>=11&&x<=13?'th':n%10===1?'st':n%10
 // used instead of TomTom's English sentence, so the words are consistent and need no translation service.
 const fill=(text,vars)=>vars?text.replace(/\{(\w+)\}/g,(x,k)=>k in vars?vars[k]:x):text;
 function words(speech){const i=root.LapanI18n,on=!i?false:speech?i.speechLang()==='ms':i.lang()==='ms';return {on,T:(key,vars)=>on?i.t(key,vars):fill(key,vars)}}
-function format(step={},speech=false){const {on,T}=words(speech);if(!on&&clean(step.instruction))return clean(step.instruction);const m=step.maneuver||{},type=clean(m.type).replaceAll('_',' '),direction=clean(m.modifier),name=clean(step.name),ref=signs(step.ref),exit=signs(step.exits),toward=signs(step.destinations);let action='';
+function exitNumbers(step){
+ const type=clean(step.maneuver?.type).replaceAll('_',' ');
+ if(/roundabout|rotary|^arrive$/.test(type))return [];
+ const numbers=clean(step.exits).split(/[;,/]/).map(value=>value.trim().replace(/^(?:exit|keluar)\s+/i,'').toUpperCase()).filter(value=>/^\d{1,5}[A-Z]?$/.test(value));
+ if(numbers.length)return [...new Set(numbers)].slice(0,4);
+ if(type!=='off ramp'&&type!=='fork')return [];
+ const signed=clean(step.guidanceText||step.instruction).match(/\b(?:exit|keluar)\s+(\d{1,5}[A-Z]?)(?![\p{L}\p{N}/-])/iu);
+ return signed?[signed[1].toUpperCase()]:[];
+}
+function format(step={},speech=false){const {on,T}=words(speech);const m=step.maneuver||{},type=clean(m.type).replaceAll('_',' '),direction=clean(m.modifier),name=clean(step.name),ref=signs(step.ref),exit=exitNumbers(step).join(' / '),toward=signs(step.destinations);let action='';
+if(!on&&clean(step.instruction)&&!exit&&!type.endsWith(' ramp'))return clean(step.instruction);
 if(type==='arrive')return T('Arrive at your destination');
 if(direction==='uturn'&&type==='continue')return T('Make a U-turn');
 if(type==='depart')action=T('Head onto');
@@ -27,15 +37,15 @@ const road=[ref,name&&name.toLowerCase()!==ref.toLowerCase()?name:''].filter(Boo
 // Speech uses structured manoeuvres and signed numbers, never long street names or destinations.
 function speech(step={}){
  const number=value=>clean(value).split(';').map(s=>s.trim()).find(s=>/^(?:[A-Za-z]{0,3}\s*)?\d+[A-Za-z]?(?:[-/]\d+[A-Za-z]?)?$/.test(s))||'';
- const ref=number(step.ref),exit=number(step.exits),m=step.maneuver||{},type=clean(m.type).replaceAll('_',' '),mod=clean(m.modifier),{T}=words(true);
+ const ref=number(step.ref),exit=exitNumbers(step)[0]||'',m=step.maneuver||{},type=clean(m.type).replaceAll('_',' '),mod=clean(m.modifier),{T}=words(true);
  const side=mod.endsWith('left')?'left':mod.endsWith('right')?'right':'';
- let text=format({...step,instruction:'',name:'',destinations:'',ref:'',exits:exit},true);
+ let text=format({...step,instruction:'',guidanceText:'',name:'',destinations:'',ref:'',exits:exit},true);
  if(type==='depart')text=T('Continue');
- if(type==='off ramp'){
-  const action=exit?T('Take exit {n}',{n:exit}):T('Take the exit');
+ if(type==='off ramp'||type==='on ramp'){
+  const action=type==='on ramp'?(m.branch==='middle'?T('Take the middle ramp'):T('Take the ramp')):exit?T('Take exit {n}',{n:exit}):T('Take the exit');
   text=side?T('{action} on the {side}',{action,side:T(side)}):action;
  }
- if(type==='fork'&&side&&m.branch!=='middle')text=T('Keep')+' '+T(side);
+ if(type==='fork'&&side&&m.branch!=='middle')text=T('Keep')+' '+T(side)+(exit?', '+T('Exit {x}',{x:exit}):'');
  if(type==='turn'||type==='end of road'){
   if(side&&mod.startsWith('slight '))text=T('Bear {side}',{side:T(side)});
   if(side&&mod.startsWith('sharp '))text=T('Make a sharp {side} turn',{side:T(side)});
@@ -64,7 +74,7 @@ function badges(step={},message=format(step)){
  if(type==='arrive')return [{text:message}];
  const numbers=value=>[...new Set(clean(value).split(';').map(v=>v.trim()).filter(v=>/^(?:[A-Za-z]{0,3}\s*)?\d{1,5}[A-Za-z]?(?:[-/]\d{1,5}[A-Za-z]?)?$/.test(v)))].slice(0,4);
  const refs=numbers(step.ref).map(text=>({text,kind:'road'}));
- const exits=/roundabout|rotary/.test(type)?[]:numbers(clean(step.exits).replace(/^(?:exit|keluar)\s+/i,'')).map(text=>({text:words(false).T('EXIT')+' '+text,number:text,kind:'exit'}));
+ const exits=exitNumbers(step).map(text=>({text:words(false).T('EXIT')+' '+text,number:text,kind:'exit'}));
  if(!refs.length&&!exits.length)return [{text:message}];
  // The distance at the beginning of the banner is never a signed road number.
  const prefix=message.match(/^\d+(?:\.\d+)?\s*(?:m|km)\s*·\s*/)?.[0]||'',body=message.slice(prefix.length),hits=[];
@@ -94,15 +104,15 @@ function iconName(step={}){
  return side||'straight';
 }
 // Expressways and their ramps are signed green in Malaysia, other roads blue.
-const expressway=(step={})=>/(^|;)\s*(?:E|AH)\s?\d/i.test(clean(step.ref))||/ramp/.test(clean(step.maneuver?.type).replaceAll('_',' '))||!!clean(step.exits);
+const expressway=(step={})=>/(^|;)\s*(?:E|AH)\s?\d/i.test(clean(step.ref))||/ramp/.test(clean(step.maneuver?.type).replaceAll('_',' '))||exitNumbers(step).length>0;
 // Short display guidance; full instructions remain in Details and speech keeps its own wording.
 function compact(step={}){
  const {T}=words(false),m=step.maneuver||{},type=clean(m.type).replaceAll('_',' '),mod=clean(m.modifier),side=/left/.test(mod)?T('left'):/right/.test(mod)?T('right'):'';
  let action=type==='arrive'?T('Arrive'):mod==='uturn'?T('U-turn'):/^exit (roundabout|rotary)$/.test(type)?T('Exit roundabout'):/roundabout|rotary/.test(type)?(Number.isInteger(m.exit)&&m.exit>0?T('Roundabout · exit {n}',{n:m.exit}):T('Roundabout')):type==='off ramp'?T('Exit'):type==='on ramp'?(m.branch==='middle'?T('Middle ramp'):T('Ramp')):type==='fork'?(m.branch==='middle'?T('Keep middle'):T('Keep')):type==='merge'?T('Merge'):['continue','new name','depart','notification',''].includes(type)?T('Continue'):/^slight /.test(mod)?T('Bear'):/^sharp /.test(mod)?T('Sharp turn'):T('Turn');
  if(side&&!/roundabout|rotary|arrive/.test(type)&&mod!=='uturn')action+=' '+side;
  const short=value=>{const text=clean(value).split(/[;,]/)[0].replace(/\s*\([^)]*\)/g,'').trim();return text.length>28?text.slice(0,27).replace(/\s+\S*$/,'')+'…':text};
- const exit=signs(step.exits),ref=signs(step.ref),place=short(step.destinations||step.name);
- const detail=[exit&&!/roundabout|rotary/.test(type)?T('EXIT')+' '+exit:'',ref,place&&place.toLowerCase()!==ref.toLowerCase()?place:''].filter(Boolean).join(' · ');
+ const exits=exitNumbers(step).map(n=>T('EXIT')+' '+n),ref=signs(step.ref),place=short(step.destinations||step.name);
+ const detail=[...exits,ref,place&&place.toLowerCase()!==ref.toLowerCase()?place:''].filter(Boolean).join(' · ');
  return {action,detail:type==='arrive'?'':detail};
 }
 function render(node,step,message){
@@ -126,7 +136,9 @@ function renderThen(node,step){
  if(node.hidden!==hidden)node.hidden=hidden;
  if(!type)return;
  const icon=iconName(step);
- const text=type==='arrive'?words(false).T('Arrive at your destination'):compact(step).action;
+ const {T}=words(false);
+ const exit=exitNumbers(step)[0];
+ const text=type==='arrive'?T('Arrive at your destination'):compact(step).action+(exit?' · '+T('Exit {x}',{x:exit}):'');
  const key=JSON.stringify([icon,text]);
  if(thenRenders.get(node)===key)return;
  const doc=node.ownerDocument;

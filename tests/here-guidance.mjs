@@ -15,3 +15,12 @@ for(const action of ['enterHighway','ramp','continueHighway']){const raw=fixture
 const middleStep={maneuver:{type:'fork',modifier:'straight',branch:'middle'}};assert.equal(directions.compact(middleStep).action,'Keep middle');const dictionary={};vm.runInNewContext(await readFile('web/i18n-ms.js','utf8'),{window:{LapanI18n:{add:d=>Object.assign(dictionary,d)}}});globalThis.LapanI18n={lang:()=> 'ms',speechLang:()=> 'ms',t:key=>dictionary[key]||key};assert.equal(directions.format(middleStep),'Kekal di tengah');assert.equal(directions.speech(middleStep),'Kekal di tengah');assert.equal(directions.compact(middleStep).action,'Kekal tengah');const middleRamp={maneuver:{type:'on ramp',modifier:'straight',branch:'middle'}};assert.equal(directions.format(middleRamp),'Ambil susur tengah');assert.equal(directions.speech(middleRamp),'Ambil susur tengah');assert.equal(directions.compact(middleRamp).action,'Susur tengah');delete globalThis.LapanI18n;
 const invalid=fixture();invalid.sections[0].turnByTurnActions[1].direction='diagonal';assert.throws(()=>normalizeHereRoute(invalid,'test'),/Unsupported HERE direction/);invalid.sections[0].turnByTurnActions[1].action='invented-action';assert.throws(()=>normalizeHereRoute(invalid,'test'),/Invalid HERE action/);
 console.log('PASS: all 13 documented HERE vehicle actions, all three fork directions, middle-branch text/voice/arrow, and rejection of invalid guidance');
+
+const signed=fixture();
+Object.assign(signed.sections[0].turnByTurnActions[1],{action:'exit',direction:'left',exitSign:{number:[{value:'508',language:'en-GB'}]}});
+const signedStep=normalizeHereRoute(signed,'test').legs[0].steps[1];
+assert.equal(signedStep.exits,'508');
+assert.equal(directions.speech(signedStep),'Take exit 508 on the left');
+Object.assign(signed.sections[0].turnByTurnActions[1],{action:'enterHighway',direction:'right',exitSign:undefined});
+const entrance=normalizeHereRoute(signed,'test').legs[0].steps[1];
+assert.equal(directions.speech(entrance),'Take the ramp on the right');

@@ -30,3 +30,19 @@ assert.equal(result.status,422);
 assert.equal((await result.json()).allowBasic,false);
 globalThis.fetch=async()=>new Response('rate limited',{status:429});result=await planLiveRoute(request([101.003,3]),env);assert.equal((await result.json()).allowBasic,true);globalThis.fetch=original;
 console.log('PASS: live routing options, matching geometry/guidance, cache, input/origin checks, secret protection, closure and incomplete-guidance rejection, explicit fallback eligibility');
+
+const {normalizeLiveRoute}=await import('data:text/javascript;base64,'+Buffer.from(source+'\nexport {normalizeLiveRoute};').toString('base64'));
+function guidanceStep(code,message,data={}){
+ const instructions=fixture.guidance.instructions.slice();
+ instructions[1]={...ins(1,code,500,60,message),...data};
+ return normalizeLiveRoute({...fixture,guidance:{instructions}},'test').legs[0].steps[1];
+}
+const exit=guidanceStep('MOTORWAY_EXIT_LEFT','Take exit 508',{exitNumber:508});
+assert.equal(exit.maneuver.type,'off ramp');
+assert.equal(exit.exits,'508');
+const entrance=guidanceStep('ENTRANCE_RAMP','Take the ramp on the right');
+assert.equal(entrance.maneuver.type,'on ramp');
+assert.equal(entrance.maneuver.modifier,'right');
+const roundabout=guidanceStep('ROUNDABOUT_EXIT','At the roundabout take the third exit',{roundaboutExitNumber:3});
+assert.equal(roundabout.maneuver.type,'roundabout');
+assert.equal(roundabout.maneuver.exit,3);

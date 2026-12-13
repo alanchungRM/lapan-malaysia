@@ -3,6 +3,7 @@
  const rail=document.getElementById('routeRail'),distance=rail.querySelector('.rail-distance');
  const controls=document.getElementById('driveControls');
  const hud=document.getElementById('driveHud');
+ const build=document.querySelector?.('.staging-build');
  const actions=['reportAsk','awakeWarning'].map(id=>document.getElementById(id));
  const overlays=[controls,turn,footer,rail,...actions].filter(Boolean).map(node=>({node,home:node.parentNode,next:node.nextSibling}));
  const tray=document.getElementById('driveMore');
@@ -33,6 +34,7 @@
 
  function measure(){
   queued=false;
+  if(build)setSize('--nav-build-height',build.getBoundingClientRect().height);
   const f=footer.getBoundingClientRect(),t=turn.getBoundingClientRect(),r=rail.getBoundingClientRect();
   if(f.height>0)setSize('--nav-footer-height',f.height);
   if(t.height>0)setSize('--nav-turn-bottom',t.bottom);
@@ -57,10 +59,10 @@
 
  if('ResizeObserver'in window){
   const observer=new ResizeObserver(schedule);
-  for(const node of [footer,turn,distance])observer.observe(node);
+  for(const node of [footer,turn,distance,build].filter(Boolean))observer.observe(node);
  }else{
   const observer=new MutationObserver(schedule);
-  for(const node of [footer,turn,distance])observer.observe(node,{childList:true,subtree:true,characterData:true});
+  for(const node of [footer,turn,distance,build].filter(Boolean))observer.observe(node,{childList:true,subtree:true,characterData:true});
  }
  function settle(){
   schedule();

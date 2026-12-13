@@ -31,8 +31,9 @@ const events={};
 let observer, guidance, guiding=false;
 const body={classList:{contains:()=>guiding},insertBefore(node,before){node.parentNode=this;assert.equal(before,null)}};
 footer.parentNode=body;
-let hit;
-const document={elementFromPoint:()=>hit,documentElement:root,body,getElementById:id=>elements[id]};
+let hit,buildHeight=20;
+const build={getBoundingClientRect:()=>({height:buildHeight})};
+const document={querySelector:selector=>selector==='.staging-build'?build:null,elementFromPoint:()=>hit,documentElement:root,body,getElementById:id=>elements[id]};
 const browser={ResizeObserver:true,addEventListener:(event,fn)=>{events[event]=fn}};
 vm.runInNewContext(readFileSync('web/nav-layout.js','utf8'),{
  document,setTimeout:()=>1,clearTimeout(){},matchMedia:()=>orientation,requestAnimationFrame:fn=>callbacks.push(fn),
@@ -47,6 +48,12 @@ measure();
 assert.equal(controls.parentNode,hud,'driving controls are outside the map layer');
 assert.equal(footer.parentNode,hud);
 assert.equal(styles.get('--rail-card-top'),'252px');
+assert.equal(styles.get('--nav-build-height'),'20px');
+buildHeight=34;
+observer();
+measure();
+assert.equal(styles.get('--nav-build-height'),'34px','wrapped staging status reserves its measured height');
+assert.match(readFileSync('web/mobile.css','utf8'),/@media\(orientation:portrait\)\{[^}]+}\s*body.guiding .navpanel\{top:calc\(env\(safe-area-inset-top,0px\) \+ var\(--nav-build-height,0px\) \+ 6px\)/);
 assert.equal(styles.get('--rail-card-bottom'),'138px');
 assert.equal(attrs.has('data-no-room'),false);
 turn.getBoundingClientRect=()=>({left:12,right:399,bottom:648,width:387,height:580});

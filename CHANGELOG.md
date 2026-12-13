@@ -2,6 +2,29 @@
 
 Public feature updates and fixes. Dates use Malaysia time.
 
+## [1.0.51] — 2026-12-12
+
+More Quick Stops and improved route feedback
+
+### Added
+
+- Find EV charging, food, parking, groceries, coffee, pharmacies, medical facilities, accommodation, parks and emergency-service locations in Quick Stops. Petrol, shopping, R&R, Masjid / Surau and eligible RV stops remain available.
+
+### Improved
+
+- Wrong-direction reports can now include an optional reason and the turn, road or exit you expected, making it easier to describe guidance issues.
+- Quick Stops results have more space above the nearby-place and closest-first status line.
+- Added a reviewed local place listing and four mapped traffic-light markers.
+
+### Fixed
+
+- The navigation instruction panel sits closer to the top in portrait mode, with less space above it.
+- Highway entrance directions and signed exit numbers now appear in the navigation panel and are spoken in English or Bahasa Malaysia when the routing provider supplies them.
+
+> Quick Stops and traffic-light coverage may be incomplete. EV listings do not indicate real-time charger availability, and traffic-light markers do not show live signal status. For an emergency, use emergency services rather than relying on nearby listings.
+
+[GitHub history](https://github.com/alanchungRM/lapan-malaysia/commits/main/)
+
 ## [1.0.50] — 2026-12-06
 
 A clearer view of turns in portrait navigation

@@ -231,6 +231,10 @@ body.guiding #driveControls .speed-chip.over,body.guiding #driveControls .speed-
 .staging-build{box-sizing:border-box;background:#233b35;color:#c0f2d5;border-bottom:1px solid #4e7661;padding:5px 12px;font-size:10px;line-height:1.4;text-align:center;overflow-wrap:anywhere}
 body.guiding .staging-build{position:fixed;top:0;left:0;right:0;z-index:900;padding:2px 8px;font-size:9px;pointer-events:none}
 body.guiding .navpanel{top:calc(36px + env(safe-area-inset-top))!important}
+@media(orientation:portrait){
+ body.guiding .staging-build{top:env(safe-area-inset-top,0px)}
+ body.guiding .navpanel{top:calc(env(safe-area-inset-top,0px) + var(--nav-build-height,0px) + 6px)!important}
+}
 
 @media(min-width:761px){.staging-build{height:28px;display:flex;align-items:center;justify-content:center}.shell{height:calc(100dvh - 92px)}}
 

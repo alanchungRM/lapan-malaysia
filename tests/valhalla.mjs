@@ -38,7 +38,7 @@ const trip = (vehicle,hasToll,points=coordinates) => ({
   legs:[{shape:shape(points),maneuvers:[
     {type:1,begin_shape_index:0,end_shape_index:1,length:0.3,time:30,travel_mode:'drive',travel_type:vehicle,toll:hasToll},
     {type:20,begin_shape_index:1,end_shape_index:2,length:0.3,time:30,travel_mode:'drive',travel_type:vehicle,
-      sign:{exit_number_elements:[{text:'103B'}]}},
+      sign:{exit_number_elements:[{text:'103B'}],exit_branch_elements:[{text:'E5'}]}},
     {type:4,begin_shape_index:2,end_shape_index:2,length:0,time:0,travel_mode:'drive',travel_type:vehicle},
   ]}],
 });
@@ -101,6 +101,7 @@ try {
   assert.equal(data.routes.length,2);
   assert.deepEqual(data.routes[0].geometry.coordinates,coordinates);
   assert.equal(data.routes[0].legs[0].steps[1].exits,'103B');
+  assert.equal(data.routes[0].legs[0].steps[1].ref,'E5');
   assert.equal(data.routes[0].trafficCheckedAt,null);
   assert.equal(data.routes[0].tollEstimate.amount,null);
   assert.equal((await request('/api/route',inputs)).status,200);

@@ -64,3 +64,25 @@ assert.equal(preview.lastElementChild.children[0].innerHTML,ICONS.arrive);
 assert.equal(preview.lastElementChild.children[1].textContent,'Arrive at your destination');
 renderThen(preview);
 assert.equal(preview.hidden,true);
+
+const signedExit={instruction:'Take the exit',exits:'Exit 508',maneuver:{type:'off ramp',modifier:'left'}};
+assert.equal(speech(signedExit),'Take exit 508 on the left');
+assert.deepEqual(highlighted(badges(signedExit)),[['exit','EXIT 508']]);
+renderThen(preview,signedExit);
+assert.equal(preview.lastElementChild.children[1].textContent,'Exit left · Exit 508');
+const explicitExit={instruction:'Take exit 508A toward Klang',maneuver:{type:'off ramp',modifier:'right'}};
+assert.equal(speech(explicitExit),'Take exit 508A on the right');
+assert.equal(speech({...explicitExit,instruction:'Take exit 508/12 onto a signed road'}),'Take the exit on the right');
+assert.equal(speech({...explicitExit,maneuver:{type:'roundabout',exit:2}}),'At the roundabout, take the second exit');
+assert.equal(speech({...explicitExit,maneuver:{type:'fork',modifier:'left'}}),'Keep left, Exit 508A');
+const {createClipSelector}=require('../web/voice-pack.js');
+const numberedPrompt=prompt({exits:'Exit 508A',maneuver:{type:'off ramp',modifier:'left'}},350);
+const rampPrompt=prompt({maneuver:{type:'on ramp',modifier:'right'}},350);
+const packs=[['heart','en']];
+if(require('node:fs').existsSync(require('node:path').join(__dirname,'../web/voice-pack-yasmin.json')))packs.push(['yasmin','ms']);
+for(const [pack,locale] of packs){
+ const select=createClipSelector(require('../web/voice-pack-'+pack+'.json'),locale);
+ const clips=select(numberedPrompt);
+ assert.ok(clips.includes('Take exit')&&clips.includes('#a')&&clips.includes('on the left'),clips.join(', '));
+ assert.ok(select(rampPrompt).length);
+}
