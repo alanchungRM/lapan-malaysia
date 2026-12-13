@@ -158,15 +158,15 @@ async function preferBayuCrossover(data,from,to,alternatives,signal,refresh){
 }
 async function request(from,to,alternatives,signal,_allowBasic,purpose='planning',refresh=false,vehicle='car',avoidTolls=false){
  if(signal?.aborted)throw new DOMException('Routing cancelled','AbortError');
- let provider=root.document?.documentElement?.dataset?.routingProvider||'TomTom',revision=0;
+ let provider=root.document?.documentElement?.dataset?.routingProvider||'TomTom',revision=0,geometryMode='full',geometryRevision=0;
  if(root.document?.documentElement?.dataset?.routingConfig==='server'){
-  try{const {r,d}=await getJSON('/api/routing-config',{cache:'no-store'},signal,4000);if(!r.ok||!['TomTom','OSRM','HERE','Valhalla'].includes(d.provider))throw Error();provider=d.provider;revision=d.revision||0}
+  try{const {r,d}=await getJSON('/api/routing-config',{cache:'no-store'},signal,4000);if(!r.ok||!['TomTom','OSRM','HERE','Valhalla'].includes(d.provider))throw Error();provider=d.provider;revision=d.revision||0;geometryMode=d.tomTomGeometry||'full';geometryRevision=d.tomTomGeometryRevision||0}
   catch(e){if(signal?.aborted)throw new DOMException('Routing cancelled','AbortError');provider='OSRM'}
  }
  if(!['car','motorcycle'].includes(vehicle))throw Error('Choose Car or Motorcycle.');
  if(avoidTolls&&provider==='OSRM')throw Error('Toll avoidance is unavailable with basic routing. Choose Faster or try again later.');
  if(vehicle==='motorcycle'&&provider==='OSRM')throw Error('Motorcycle routing requires TomTom or HERE. Ask the administrator to change the routing provider.');
- const key=JSON.stringify({from,to,alternatives,provider,revision,vehicle,avoidTolls});
+ const key=JSON.stringify({from,to,alternatives,provider,revision,geometryMode,geometryRevision,vehicle,avoidTolls});
  if(purpose==='planning'&&!refresh&&lastPlan?.key===key&&Date.now()-lastPlan.at<120000)return copy(lastPlan.data);
  if(purpose==='planning'&&refresh)lastPlan=null;
  const remember=data=>{

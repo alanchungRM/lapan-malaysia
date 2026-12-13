@@ -16,7 +16,7 @@ export async function routingSetting(env={}){
 }
 export async function routingConfiguration(request,env){
  if(!['GET','HEAD'].includes(request.method))return Response.json({error:'GET required'},{status:405});
- const setting=await routingSetting(env);return new Response(request.method==='HEAD'?null:JSON.stringify({provider:setting.provider,revision:setting.revision}),{headers:{'Content-Type':'application/json','Cache-Control':'private, no-store'}});
+ const setting=await routingSetting(env);return new Response(request.method==='HEAD'?null:JSON.stringify({provider:setting.provider,revision:setting.revision,tomTomGeometry:env.TOMTOM_GEOMETRY_MODE==='original'?'original':'full',tomTomGeometryRevision:0}),{headers:{'Content-Type':'application/json','Cache-Control':'private, no-store'}});
 }
 export async function dispatchRoute(request,env,estimateTolls){
  // Keep all provider selection authoritative on the server.
