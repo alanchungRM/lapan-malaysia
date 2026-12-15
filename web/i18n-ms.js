@@ -70,6 +70,11 @@ window.LapanI18n.add({
 "Toll avoidance is unavailable with basic routing. Choose Faster or try again later.":"Pilihan elak tol tidak tersedia untuk laluan asas. Pilih Lebih pantas atau cuba lagi nanti.",
 "Toll avoidance is temporarily unavailable. Choose Faster or try again later.":"Pilihan elak tol tidak tersedia buat sementara waktu. Pilih Lebih pantas atau cuba lagi nanti.",
 "No route avoiding tolls was found. Try Faster or change your starting point or destination.":"Tiada laluan yang mengelakkan tol ditemui. Cuba Lebih pantas atau tukar titik mula atau destinasi.",
+"Route preview only. Check posted restrictions.":"Pratonton laluan sahaja. Semak sekatan pada papan tanda.",
+"Road closures not checked. Motorcycle restrictions may be incomplete.":"Penutupan jalan tidak disemak. Sekatan motosikal mungkin tidak lengkap.",
+"Road closures not checked.":"Penutupan jalan tidak disemak.",
+"Slip-road traffic and closures not verified.":"Trafik dan penutupan jalan susur tidak disahkan.",
+"Motorcycle restrictions may be incomplete. Obey road signs.":"Sekatan motosikal mungkin tidak lengkap. Patuhi papan tanda.",
 "Use basic routing · closures NOT checked":"Guna laluan asas · penutupan jalan TIDAK disemak",
 "No login or account needed. Lapan keeps no GPS trail.":"Tiada log masuk atau akaun diperlukan. Lapan tidak menyimpan jejak GPS.",
 "Recent locations":"Lokasi terkini",
@@ -773,3 +778,7 @@ window.LapanI18n.add({
  "Direction report sent to Lapan.":"Laporan arah dihantar kepada Lapan.",
  "Could not send right now. Try again or use Share direction report.":"Tidak dapat menghantar sekarang. Cuba lagi atau pilih Kongsi laporan arah."
 });
+
+window.LapanI18n.add({"EV charging":"Pengecasan EV","EV charging stations":"Stesen pengecasan EV","Food":"Makanan","Parking":"Tempat parkir","Groceries":"Barangan runcit","Coffee":"Kopi","Coffee shops":"Kedai kopi","Petrol stations":"Stesen petrol","Shopping":"Beli-belah","Shopping centres":"Pusat beli-belah","Pharmacies":"Farmasi","Medical care":"Rawatan perubatan","Hotels":"Hotel","Parks":"Taman","Crisis / emergency":"Krisis / kecemasan","R&R stops":"Hentian R&R","RV stops":"Hentian RV","For emergencies call 999. Mapped police, fire and emergency-service locations are not a live crisis or shelter directory.":"Untuk kecemasan, hubungi 999. Lokasi polis, bomba dan perkhidmatan kecemasan pada peta bukan direktori krisis atau tempat perlindungan masa nyata.","EV charger types, access, operating hours and real-time availability are not verified.":"Jenis pengecas EV, akses, waktu operasi dan ketersediaan masa nyata tidak disahkan."});
+window.LapanI18n.add({"App and web activity, visits and navigation":"Aktiviti apl dan web, lawatan dan navigasi","App and web statistics":"Statistik apl dan web"});
+window.LapanI18n.add({'RON95':'RON95','RON95 (BUDI95)':'RON95 (BUDI95)','RON97':'RON97','LapanMy Privacy Policy':'Dasar Privasi LapanMy'});

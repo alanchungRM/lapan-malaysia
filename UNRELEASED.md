@@ -53,3 +53,5 @@ Owner approved the road-report countdown, themed place picker, clear starting po
 - Update the Persiaran Delima / Persiaran Bayu Impian 2 junction for the new traffic signal and northbound turn-only restriction.
 
 - Wrong-direction reports can include a reason and the turn, road or exit the driver expected.
+
+- Restore standard driving route line width in 2D and 3D, including traffic overlays.

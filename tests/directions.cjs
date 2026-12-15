@@ -78,11 +78,23 @@ assert.equal(speech({...explicitExit,maneuver:{type:'fork',modifier:'left'}}),'K
 const {createClipSelector}=require('../web/voice-pack.js');
 const numberedPrompt=prompt({exits:'Exit 508A',maneuver:{type:'off ramp',modifier:'left'}},350);
 const rampPrompt=prompt({maneuver:{type:'on ramp',modifier:'right'}},350);
-const packs=[['heart','en']];
-if(require('node:fs').existsSync(require('node:path').join(__dirname,'../web/voice-pack-yasmin.json')))packs.push(['yasmin','ms']);
-for(const [pack,locale] of packs){
+for(const [pack,locale] of [['heart','en'],['yasmin','ms']]){
  const select=createClipSelector(require('../web/voice-pack-'+pack+'.json'),locale);
  const clips=select(numberedPrompt);
  assert.ok(clips.includes('Take exit')&&clips.includes('#a')&&clips.includes('on the left'),clips.join(', '));
  assert.ok(select(rampPrompt).length);
+}
+
+const bundledOptions={includeRoadNumbers:false};
+const numberedExit={ref:'E6',exits:'580',maneuver:{type:'off ramp',modifier:'left'}};
+const announcedExit=prompt(numberedExit,300,bundledOptions);
+assert.equal(announcedExit,'In 300 metres, take the exit on the left.');
+assert.equal(prompt(numberedExit,300),'In 300 metres, take exit 580 on the left, route E6.');
+assert.equal(prompt(explicitExit,0,bundledOptions),'Take the exit on the right.');
+assert.equal(prompt({...numberedExit,maneuver:{type:'on ramp',modifier:'right'}},0,bundledOptions),'Take the ramp on the right.');
+assert.equal(prompt({...numberedExit,maneuver:{type:'roundabout',exit:2}},0,bundledOptions),'At the roundabout, take the second exit.');
+assert.deepEqual(highlighted(badges(numberedExit)),[['exit','EXIT 580'],['road','E6']]);
+for(const [pack,locale] of [['heart','en'],['yasmin','ms']]){
+ const select=createClipSelector(require('../web/voice-pack-'+pack+'.json'),locale);
+ assert.deepEqual(select(announcedExit),['In 300 metres,','Take the exit on the left.']);
 }

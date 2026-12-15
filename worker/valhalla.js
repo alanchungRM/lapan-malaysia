@@ -159,7 +159,7 @@ export async function planValhallaRoute(env, body, estimateTolls) {
   const work = (async () => {
     try {
       const fetchTrip = (options,timeout) => fetch(endpoint.href, {
-        method:'POST', headers:{'Content-Type':'application/json','X-Client-Id':env.LAPAN_ENVIRONMENT==='staging'?'lapan-malaysia-staging.alanchungcl.chatgpt.site':'lapan-malaysia.com'},
+        method:'POST', headers:{'Content-Type':'application/json','X-Client-Id':env.LAPAN_CLIENT_ID||'lapan-navigation'},
         body:JSON.stringify(options), signal:AbortSignal.timeout(timeout), redirect:'manual',
       });
       const upstream = await fetchTrip(payload,9500);
@@ -239,4 +239,210 @@ export async function planValhallaRoute(env, body, estimateTolls) {
   } finally {
     valhallaPending.delete(key);
   }
+}
+
+// Staging-only display matching: keep the authoritative TomTom shape untouched.
+// Bound sample count, distance, latency, and request rate; reject divergent traces.
+const hybridDistance=(a,b)=>111320*Math.hypot((b[0]-a[0])*Math.cos(a[1]*Math.PI/180),b[1]-a[1]);
+function hybridMeasures(points){
+ const offsets=[0];
+ for(let i=1;i<points.length;i++)offsets.push(offsets[i-1]+hybridDistance(points[i-1],points[i]));
+ return offsets;
+}
+function hybridSamples(points,offsets,spacing=10,maxPoints=6000){
+ const out=[points[0]];
+ for(let i=1;i<points.length;i++){
+  const a=points[i-1],b=points[i],count=Math.ceil((offsets[i]-offsets[i-1])/spacing);
+  for(let j=1;j<=count;j++){
+   if(out.length>=maxPoints)return null;
+   out.push(j===count?b:[a[0]+(b[0]-a[0])*j/count,a[1]+(b[1]-a[1])*j/count]);
+  }
+ }
+ return out;
+}
+// Trace matching works best on a continuous, reasonably spaced set of samples.
+// Simplify near-collinear vertices within 1.2 m, preserve bends and endpoints,
+// then sample long straight sections at intervals of no more than 25 m.
+// Only the request input is simplified; the original geometry is never changed.
+function hybridTrace(points){
+ const keep=new Set([0,points.length-1]),stack=[[0,points.length-1]];
+ while(stack.length){
+  const [first,last]=stack.pop(),a=points[first],b=points[last],cos=Math.cos(a[1]*Math.PI/180),dx=(b[0]-a[0])*cos,dy=b[1]-a[1];
+  let farthest=1.2,index=-1;
+  for(let i=first+1;i<last;i++){
+   const x=(points[i][0]-a[0])*cos,y=points[i][1]-a[1],t=Math.max(0,Math.min(1,(x*dx+y*dy)/(dx*dx+dy*dy||1)));
+   const distance=Math.hypot(x-t*dx,y-t*dy)*111320;
+   if(distance>farthest){farthest=distance;index=i}
+  }
+  if(index!==-1){keep.add(index);stack.push([first,index],[index,last]);}
+ }
+ const simplified=[...keep].sort((a,b)=>a-b).map(i=>points[i]);
+ return hybridSamples(simplified,hybridMeasures(simplified),25,1800);
+}
+function hybridProject(point,coords,offsets,expected,minAlong,maxAlong){
+ let low=0,high=offsets.length-1;
+ while(low+1<high){const mid=(low+high)>>1;if(offsets[mid]<minAlong)low=mid;else high=mid}
+ let best=null;
+ const cos=Math.cos(point[1]*Math.PI/180);
+ for(let i=low;i<coords.length-1&&offsets[i]<=maxAlong;i++){
+  const a=coords[i],b=coords[i+1],span=offsets[i+1]-offsets[i];
+  if(span<=0||offsets[i+1]<minAlong)continue;
+  const x=(a[0]-point[0])*cos,y=a[1]-point[1],dx=(b[0]-a[0])*cos,dy=b[1]-a[1];
+  const minT=Math.max(0,(minAlong-offsets[i])/span),maxT=Math.min(1,(maxAlong-offsets[i])/span);
+  if(minT>maxT)continue;
+  const t=Math.max(minT,Math.min(maxT,-(x*dx+y*dy)/(dx*dx+dy*dy||1)));
+  const distance=Math.hypot(x+t*dx,y+t*dy)*111320,along=offsets[i]+t*span;
+  if(!best||distance<best.distance-0.2||Math.abs(distance-best.distance)<=0.2&&Math.abs(along-expected)<Math.abs(best.along-expected))best={distance,along};
+ }
+ return best;
+}
+function validateHybridGeometry(original,matched,diagnostic={}){
+ const fail=reason=>(diagnostic.reason=reason,null);
+ if(original.length<2||matched.length<2||original.length>1800||matched.length>2500)return fail('shape-size');
+ const originalOffsets=hybridMeasures(original),matchedOffsets=hybridMeasures(matched),total=originalOffsets.at(-1),otherTotal=matchedOffsets.at(-1);
+ if(total<30||total>25000)return fail('route-size');
+ if(Math.abs(total-otherTotal)>5+total*.03)return fail('length-difference');
+ if(hybridDistance(original[0],matched[0])>12||hybridDistance(original.at(-1),matched.at(-1))>12)return fail('endpoint-offset');
+ function projectPath(from,fromOffsets,to,toOffsets){
+  const result=[0],end=fromOffsets.at(-1),target=toOffsets.at(-1);
+  for(let i=1;i<from.length-1;i++){
+   // Follow the previous validated progress, instead of assuming length changes
+   // are uniformly distributed over the entire route. Prevent jumping ahead
+   // at intersections, while still requiring each sample to be within 18 m.
+   const last=result.at(-1),step=fromOffsets[i]-fromOffsets[i-1],expected=last+step*target/end;
+   const match=hybridProject(from[i],to,toOffsets,expected,Math.max(0,last-.5),Math.min(target,last+step+18));
+   if(!match||match.distance>18)return null;
+   result.push(Math.max(last,match.along));
+  }
+  if(target-result.at(-1)>end-fromOffsets.at(-2)+18)return null;
+  result.push(target);
+  return result;
+ }
+ const originalSamples=hybridSamples(original,originalOffsets),display=hybridSamples(matched,matchedOffsets);
+ if(!originalSamples||!display)return fail('shape-size');
+ const displayOffsets=projectPath(display,hybridMeasures(display),original,originalOffsets);
+ if(!displayOffsets||!projectPath(originalSamples,hybridMeasures(originalSamples),matched,matchedOffsets))return fail('path-divergence');
+ if(globalThis.LapanRoadRestrictions.blocked(display)||globalThis.LapanRoadRestrictions.blockedDelimaThrough?.(display))return fail('local-restriction');
+ return {displayGeometry:{type:'LineString',coordinates:display},displayOffsets};
+}
+// Use the raw route at protected joins, gradually transitioning to the match
+// only on the unprotected side. Never shift any protected vertex.
+function hybridPointAt(points,offsets,distance){
+ if(distance<=0)return points[0];if(distance>=offsets.at(-1))return points.at(-1);
+ let low=0,high=offsets.length-1;
+ while(low+1<high){const mid=(low+high)>>1;if(offsets[mid]<=distance)low=mid;else high=mid}
+ const span=offsets[high]-offsets[low],t=span?(distance-offsets[low])/span:0;
+ return [points[low][0]+(points[high][0]-points[low][0])*t,points[low][1]+(points[high][1]-points[low][1])*t];
+}
+function protectHybridJoins(original,mapped,joinStart,joinEnd){
+ if(!joinStart&&!joinEnd)return mapped;
+ const rawOffsets=hybridMeasures(original),total=rawOffsets.at(-1),offsets=mapped.displayOffsets;
+ const coords=mapped.displayGeometry.coordinates.map((point,i)=>{
+  const progress=offsets[i],distance=Math.min(joinStart?progress:Infinity,joinEnd?total-progress:Infinity);
+  const weight=Math.max(0,Math.min(1,(distance-6)/24));
+  if(weight===1)return point;
+  const raw=hybridPointAt(original,rawOffsets,progress);
+  return [raw[0]+(point[0]-raw[0])*weight,raw[1]+(point[1]-raw[1])*weight];
+ });
+ // Revalidate the blended approach, including both directions; preserve
+ // the already validated canonical distance mapping for rendering.
+ if(!validateHybridGeometry(original,coords))return null;
+ return {...mapped,displayGeometry:{type:'LineString',coordinates:coords}};
+}
+function mergeHybridSections(coords,offsets,parts){
+ const display=[],mappedOffsets=[];
+ function append(point,offset){
+  const last=display.at(-1);
+  if(last&&last[0]===point[0]&&last[1]===point[1]&&mappedOffsets.at(-1)===offset)return;
+  display.push(point);mappedOffsets.push(offset);
+ }
+ let cursor=0;
+ for(const {start,end,mapped} of parts.slice().sort((a,b)=>a.start-b.start)){
+  for(let i=cursor;i<start;i++)append(coords[i],offsets[i]);
+  const local=mapped.displayGeometry.coordinates;
+  for(let i=0;i<local.length;i++){
+   const progress=i===local.length-1?offsets[end]:Math.min(offsets[end],offsets[start]+mapped.displayOffsets[i]);
+   append(local[i],progress);
+  }
+  cursor=end+1;
+ }
+ for(let i=cursor;i<coords.length;i++)append(coords[i],offsets[i]);
+ if(display.length>6000||mappedOffsets[0]!==0||mappedOffsets.at(-1)!==offsets.at(-1)||mappedOffsets.some((v,i)=>i&&v<mappedOffsets[i-1]))return null;
+ if(globalThis.LapanRoadRestrictions.blocked(display)||globalThis.LapanRoadRestrictions.blockedDelimaThrough?.(display))return null;
+ return {displayGeometry:{type:'LineString',coordinates:display},displayOffsets:mappedOffsets};
+}
+let hybridBusy=false,hybridNext=0;
+async function matchHybridSection(env,endpoint,coords,body,deadline){
+ const fallback=alignmentReason=>({geometryAlignment:'fallback',alignmentReason});
+ const trace=hybridTrace(coords);if(!trace||trace.length<2)return fallback('trace-size');
+ if(Date.now()>=deadline)return fallback('timeout');
+ if(Date.now()<Math.max(hybridNext,valhallaPauseUntil)||valhallaPending.size)return fallback('busy');
+ hybridNext=Date.now()+1500;
+ try{
+  const options={shape:trace.map(([lon,lat])=>({lat,lon})),shape_match:'map_snap',costing:'auto',units:'kilometers',trace_options:{search_radius:30,gps_accuracy:8},...(body.avoidTolls?{costing_options:{auto:{use_tolls:0}}}:{})};
+  const response=await fetch(endpoint.href,{method:'POST',headers:{'Content-Type':'application/json','X-Client-Id':env.LAPAN_CLIENT_ID||'lapan-navigation'},body:JSON.stringify(options),redirect:'manual',signal:AbortSignal.timeout(Math.max(1,deadline-Date.now()))});
+  if(response.status===429){hybridNext=Date.now()+Math.max(30000,Math.min(300000,(Number(response.headers.get('Retry-After'))||60)*1000));return fallback('rate-limited')}
+  if(response.status>=300&&response.status<400)return fallback('redirect');
+  if(!response.ok)return fallback(response.status>=500?'service-error':'trace-rejected');
+  const raw=await response.text();if(raw.length>1000000)return fallback('response-size');
+  const trip=JSON.parse(raw).trip;
+  if(trip?.status!==0||trip.legs?.length!==1)return fallback('invalid-trip');
+  if(trip.summary?.has_ferry===true||(body.avoidTolls&&trip.summary?.has_toll!==false))return fallback('unverified');
+  const diagnostic={};
+  const mapped=validateHybridGeometry(coords,decodeValhallaShape(trip.legs[0].shape),diagnostic);
+  return mapped?{...mapped,geometryAlignment:'matched',alignmentReason:null}:fallback(diagnostic.reason||'path-divergence');
+ }catch(error){return fallback(['TimeoutError','AbortError'].includes(error?.name)?'timeout':'unavailable')}
+}
+async function alignTomTomGeometry(env,route,body,protectedRanges=[],budget={}){
+ const fallback=alignmentReason=>({geometryAlignment:'fallback',alignmentReason});
+ if(!['production','staging'].includes(env.LAPAN_ENVIRONMENT)||body.vehicle==='motorcycle')return fallback('ineligible');
+ const coords=route.geometry.coordinates,offsets=hybridMeasures(coords),total=offsets.at(-1);
+ if(coords.length>1800)return fallback('shape-size');
+ if(total>25000||total<30)return fallback('route-size');
+ const endpoint=valhallaEndpoint(env);
+ if(!endpoint)return fallback('not-configured');
+ const deadline=budget.deadline||Date.now()+3500;
+ if(budget.deadline&&!hybridBusy&&!valhallaPending.size){const wait=Math.max(0,hybridNext-Date.now());if(wait<=1500&&deadline-Date.now()-wait>=900&&wait)await new Promise(resolve=>setTimeout(resolve,wait+5));}
+ if(Date.now()>=deadline||budget.deadline&&deadline-Date.now()<900)return fallback('junction-budget');
+ if(hybridBusy||Date.now()<Math.max(hybridNext,valhallaPauseUntil)||valhallaPending.size)return fallback('busy');
+ endpoint.pathname=endpoint.pathname.replace(/\/route$/,'/trace_route');
+ hybridBusy=true;
+ try{
+  if(!protectedRanges.length)return await matchHybridSection(env,endpoint,coords,body,deadline);
+  // The corrected sections are excluded from the trace entirely. Prioritize
+  // the first eligible section, then at most one other under the same timeout.
+  const candidates=[];let cursor=0;
+  for(const {start,end} of protectedRanges){
+   if(!Number.isInteger(start)||!Number.isInteger(end)||start<cursor||end<=start||end>=coords.length)return fallback('local-correction');
+   if(start>cursor)candidates.push({start:cursor,end:start});
+   cursor=end;
+  }
+  if(cursor<coords.length-1)candidates.push({start:cursor,end:coords.length-1});
+  const eligible=candidates.filter(({start,end})=>offsets[end]-offsets[start]>=30);
+  if(!eligible.length)return fallback('local-correction');
+  const first=eligible[0],second=eligible.slice(1).sort((a,b)=>(offsets[b.end]-offsets[b.start])-(offsets[a.end]-offsets[a.start]))[0];
+  const parts=[];let firstReason='local-correction',startReason=first.start===0?null:'local-correction';
+  for(const section of [first,budget.maxSections===1?null:second].filter(Boolean)){
+   if(section!==first){
+    // No additional waiting past the existing route-planning budget, no
+    // retry after a rate limit, and keep at least 1.2 s for the second request.
+    const wait=Math.max(0,hybridNext-Date.now());
+    if(wait>1500||deadline-Date.now()-wait<1200||valhallaPending.size)break;
+    if(wait)await new Promise(resolve=>setTimeout(resolve,wait+5));
+   }
+   const {start,end}=section,original=coords.slice(start,end+1);
+   const result=await matchHybridSection(env,endpoint,original,body,deadline);
+   const mapped=result.geometryAlignment==='matched'?protectHybridJoins(original,result,start>0,end<coords.length-1):null;
+   const reason=mapped?null:result.alignmentReason||'protected-join';
+   if(section===first){firstReason=reason;if(start===0)startReason=reason;}
+   if(mapped)parts.push({...section,mapped});
+   if(['rate-limited','busy','timeout','service-error','redirect','unavailable'].includes(reason))break;
+  }
+  if(!parts.length)return fallback(firstReason||'local-correction');
+  const merged=mergeHybridSections(coords,offsets,parts);
+  if(!merged)return fallback('protected-join');
+  return {...merged,geometryAlignment:'partial',alignmentReason:'local-correction',
+   alignmentCoverage:Math.min(99,Math.round(100*parts.reduce((sum,{start,end})=>sum+offsets[end]-offsets[start],0)/total)),
+   alignmentStartMatched:parts.some(({start})=>start===0),alignmentStartReason:startReason};
+ }catch{return fallback('unavailable')}finally{hybridBusy=false;}
 }

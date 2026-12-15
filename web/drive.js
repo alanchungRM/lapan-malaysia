@@ -27,6 +27,25 @@ function remaining(coords,offsets,distance){
  const split=splitAt(coords,offsets,distance);
  return [split.point,...coords.slice(split.next)];
 }
+// Display offsets are measured along the authoritative routing shape, not the
+// matched shape. All GPS progress, maneuver timing and ETA use the original.
+const displayCache=new WeakMap();
+function displayFor(route,offsets=null){
+ if(!['matched','partial'].includes(route?.geometryAlignment)||!route.geometry?.coordinates)return null;
+ if(displayCache.has(route))return displayCache.get(route);
+ offsets=offsets||distances(route.geometry.coordinates);
+ const geometry=route.displayGeometry,measures=route.displayOffsets,coords=geometry?.coordinates;
+ if(!['matched','partial'].includes(route.geometryAlignment)||geometry?.type!=='LineString'||!Array.isArray(coords)||!Array.isArray(measures)||coords.length<2||coords.length>6000||measures.length!==coords.length||measures[0]!==0||Math.abs(measures.at(-1)-offsets.at(-1))>.1)return null;
+ if(!coords.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||!measures.every((m,i)=>Number.isFinite(m)&&m>=0&&(!i||m>=measures[i-1])))return null;
+ const result={geometry,coords,offsets:measures};displayCache.set(route,result);return result;
+}
+function displaySlice(coords,offsets,start,end){
+ start=Math.max(0,start);end=Math.min(offsets.at(-1),end);
+ if(end<=start)return [];
+ const from=splitAt(coords,offsets,start),to=splitAt(coords,offsets,end);
+ return [from.point,...coords.slice(from.next,to.next),to.point];
+}
+math.displayFor=displayFor;
 function hasTurnGuidance({type,modifier}={}){
  return ['roundabout','rotary','exit roundabout','exit rotary','on ramp','off ramp','fork','merge','end of road'].includes(type)||
   (['turn','continue','new name'].includes(type)&&/left|right|uturn/.test(modifier));
@@ -87,10 +106,10 @@ function roundaboutExit(coords,offsets,start,limit){
  }
  return Math.min(offsets.at(-1),limit+18);
 }
-math.routeProgress=function(coords,legs=[]){
- const offsets=distances(coords);
+math.routeProgress=function(coords,legs=[],route=null){
+ const offsets=distances(coords),display=route&&displayFor(route,offsets),displayCoords=display?.coords||coords,displayOffsets=display?.offsets||offsets;
  const maneuverWindows=coords.length>1?maneuverZoomWindows(coords,offsets,legs):[];
- let index=0,covered=0,lastFix=null,rejoinFix=null,cachedDistance=0,cachedPath=coords;
+ let index=0,covered=0,lastFix=null,rejoinFix=null,cachedDistance=0,cachedPath=displayCoords;
  return {
   // Limit matching to the current portion of the route at loops and junctions.
   rejoined:false,
@@ -125,9 +144,10 @@ math.routeProgress=function(coords,legs=[]){
    return covered;
   },
   position(distance){return coords.length<2?coords[0]:splitAt(coords,offsets,distance).point},
+  displayPosition(distance){return displayCoords.length<2?displayCoords[0]:distance<=0?displayCoords[0]:distance>=displayOffsets.at(-1)?displayCoords.at(-1):splitAt(displayCoords,displayOffsets,distance).point},
   nearManeuver(distance){return maneuverWindows.some(({start,end})=>distance>=start&&distance<end)},
   remaining(distance){
-   if(distance!==cachedDistance){cachedDistance=distance;cachedPath=remaining(coords,offsets,distance)}
+   if(distance!==cachedDistance){cachedDistance=distance;cachedPath=remaining(displayCoords,displayOffsets,distance)}
    return cachedPath;
   },
   traffic(data){
@@ -155,6 +175,12 @@ math.routeProgress=function(coords,legs=[]){
     return {feature,start,measures};
    });
    return distance=>({type:'FeatureCollection',features:sections.flatMap(({feature,start,measures})=>{
+    if(display){
+     // Never paint a raw-geometry traffic stripe over a matched route.
+     if(!Number.isFinite(start))return [];
+     const coordinates=displaySlice(displayCoords,displayOffsets,Math.max(start,distance),start+measures.at(-1));
+     return coordinates.length<2?[]:[{...feature,geometry:{type:'LineString',coordinates}}];
+    }
     if(distance<=0||distance<=start)return [feature];
     if(start===undefined)return [];
     const coordinates=remaining(feature.geometry.coordinates,measures,distance-start);
@@ -198,33 +224,43 @@ function roundTurn(points){
  rounded.push(points.at(-1));
  return rounded;
 }
-math.turnArrow=function(previous,step,distance){
+math.turnArrow=function(previous,step,distance,route=null){
  if(!Number.isFinite(distance)||distance<8||distance>150||!hasTurnGuidance(step?.maneuver))return null;
- const before=previous?.geometry?.coordinates,after=step.geometry?.coordinates;
+ let before=previous?.geometry?.coordinates,after=step.geometry?.coordinates;
+ const display=route&&displayFor(route);
+ if(display&&before?.length>1&&after?.length>1){
+  // Only remap an arrow when its maneuver and adjacent steps have unique
+  // original-route anchors. Otherwise retain spoken/text guidance without arrow.
+  const raw=route.geometry.coordinates,offsets=distances(raw);
+  const locate=point=>{let index=-1;for(let i=0;i<raw.length;i++)if(raw[i][0]===point[0]&&raw[i][1]===point[1]){if(index!==-1)return null;index=i}return index<0?null:offsets[index]};
+  const start=locate(before[0]),middle=locate(after[0]),end=locate(after.at(-1));
+  if(start===null||middle===null||end===null||start>=middle||middle>=end)return null;
+  before=displaySlice(display.coords,display.offsets,start,middle);
+  after=displaySlice(display.coords,display.offsets,middle,end);
+ }
  if(!before||before.length<2||!after||after.length<2||math.distance(before.at(-1),after[0])>2)return null;
  const approach=takePath(before,Math.min(32,distance-5),true).reverse();
  const exit=takePath(after,26);
  if(approach.length<2||exit.length<2||math.distance(exit[0],exit.at(-1))<4)return null;
- // End the shaft at the centre of the triangle base. A stroke at the tip
- // otherwise extends past it, especially when the map is pitched.
  const exitLength=distances(exit).at(-1);
- const shaftExit=takePath(exit,exitLength-Math.min(12,exitLength*.7));
+ const headLength=Math.min(8,exitLength*.65);
+ const shaftExit=takePath(exit,exitLength-headLength);
  const tip=exit.at(-1),base=shaftExit.at(-1);
  const angle=math.bearing(base,tip)*Math.PI/180;
- const width=7/111320;
- const dx=Math.cos(angle)*width/Math.cos(base[1]*Math.PI/180);
- const dy=-Math.sin(angle)*width;
+ const halfWidth=Math.min(4.5,headLength*.6)/111320;
+ const dx=Math.cos(angle)*halfWidth/Math.cos(base[1]*Math.PI/180);
+ const dy=-Math.sin(angle)*halfWidth;
  return {type:'FeatureCollection',features:[
-  {type:'Feature',properties:{},geometry:{type:'LineString',coordinates:roundTurn([...approach.slice(0,-1),...shaftExit])}},
-  {type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[tip,[base[0]+dx,base[1]+dy],[base[0]-dx,base[1]-dy],tip]]}}
+  {type:'Feature',properties:{},geometry:{type:'LineString',coordinates:roundTurn([...approach.slice(0,-1),...shaftExit,tip])}},
+  {type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[[base[0]+dx,base[1]+dy],tip,[base[0]-dx,base[1]-dy]]}}
  ]};
 };
 if(typeof module==='object')module.exports=math;
 const sunset=()=>root.document?.documentElement?.dataset.skin==='sunset';
 if(!root.document)return;
-const classicPointerColors=root.LapanVehiclePointer?.classicColors||{fill:'#1783ee',outline:'#fff'};
+const chevronColors={fill:'#d4f4ff',outline:'#162b3b'};
 function turnArrowColors(){
- if(!sunset())return classicPointerColors;
+ if(!sunset())return chevronColors;
  const style=root.getComputedStyle?.(root.document.documentElement);
  return {fill:style?.getPropertyValue('--sunset-pointer-fill').trim()||'#fff4e8',
   outline:style?.getPropertyValue('--sunset-pointer-outline').trim()||'#30203f'};
@@ -262,6 +298,10 @@ const portraitPitch=60;
 function cameraPitch(){
  if(!tilt)return 0;
  return portrait.matches?portraitPitch:52;
+}
+// Wider driving view in both modes, retaining the 0.9-level turn zoom.
+function cameraZoom(nearManeuver=false){
+ return tilt?(nearManeuver?17.6:16.7):(nearManeuver?16.8:15.9);
 }
 function isManeuverZoom(){
  if(!portrait.matches||!pending||!routeProgress?.nearManeuver(matchedDistance))return false;
@@ -314,7 +354,7 @@ function syncBuildings(){
 function progress(text){const el=$('navigationProgress');if(el){el.hidden=!text;if(text)el.textContent=text}}
 function collapseCredits(){document.querySelector?.('#driveMap .maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')}
 function fallback(reason){rendererFailed=true;routeRef=null;progress(null);clearTimeout(loadTimer);ready=false;document.body.classList.remove('drive-ready');$('driveMode').textContent='2D';$('driveMode').setAttribute('aria-pressed','false');$('driveMode').disabled=true;$('driveMode').title=typeof reason==='string'?reason:'3D map unavailable on this device; using the 2D map';finishFlag?.remove();finishFlag=null;if(gl){const failed=gl;gl=null;driveWidth=driveHeight=0;try{failed.remove()}catch{}}hiddenExtrusions.clear();cancelAnimationFrame(frame);frame=null}
-function init(pos){if(gl)return;if(!root.maplibregl){fallback("3D renderer did not load; using the 2D map");return}try{gl=new maplibregl.Map({container:'driveMap',trackResize:false,style:root.LapanMapAppearance?.url()||'https://tiles.openfreemap.org/styles/liberty',center:pos,zoom:tilt?17.3:16.5,pitch:cameraPitch(),pixelRatio:pixelRatio(),bearing:heading,maxPitch:portraitPitch,attributionControl:{compact:true},canvasContextAttributes:{antialias:false},fadeDuration:150});root.LapanMapAppearance?.bind(gl);loadTimer=setTimeout(()=>{if(!ready)fallback()},18000);gl.on('load',()=>{root.requestAnimationFrame?.(collapseCredits);clearTimeout(loadTimer);ready=true;root.LapanSignals?.attachGL(gl);syncBuildings();const el=document.createElement('div');el.className='vehicle-arrow';vehicleElement=el;el.setAttribute('aria-label','Your vehicle');el.innerHTML='<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 33 34 20 27 7 34Z" fill="#1783ee" stroke="white" stroke-width="3" stroke-linejoin="round"/></svg>';if(root.LapanVehiclePointer)root.LapanVehiclePointer.paint(el);marker=new maplibregl.Marker({element:el,rotationAlignment:'viewport',pitchAlignment:'viewport'}).setLngLat(pos).addTo(gl);if(active){document.body.classList.add('drive-ready');resizeDrive();if(pending)draw(pending.p,pending.route,true)}});gl.on('styledata',()=>{if(ready)syncBuildings()});gl.on('move',updatePointerRotation);gl.on('render',()=>{
+function init(pos){if(gl)return;if(!root.maplibregl){fallback("3D renderer did not load; using the 2D map");return}try{gl=new maplibregl.Map({container:'driveMap',trackResize:false,style:root.LapanMapAppearance?.url()||'https://tiles.openfreemap.org/styles/liberty',center:pos,zoom:cameraZoom(),pitch:cameraPitch(),pixelRatio:pixelRatio(),bearing:heading,maxPitch:portraitPitch,attributionControl:{compact:true},canvasContextAttributes:{antialias:false},fadeDuration:150});root.LapanMapAppearance?.bind(gl);loadTimer=setTimeout(()=>{if(!ready)fallback()},18000);gl.on('load',()=>{root.requestAnimationFrame?.(collapseCredits);clearTimeout(loadTimer);ready=true;root.LapanSignals?.attachGL(gl);syncBuildings();const el=document.createElement('div');el.className='vehicle-arrow';vehicleElement=el;el.setAttribute('aria-label','Your vehicle');el.innerHTML='<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 33 34 20 27 7 34Z" fill="#1783ee" stroke="white" stroke-width="3" stroke-linejoin="round"/></svg>';if(root.LapanVehiclePointer)root.LapanVehiclePointer.paint(el);marker=new maplibregl.Marker({element:el,rotationAlignment:'viewport',pitchAlignment:'viewport'}).setLngLat(pos).addTo(gl);if(active){document.body.classList.add('drive-ready');resizeDrive();if(pending)draw(pending.p,pending.route,true)}});gl.on('styledata',()=>{if(ready)syncBuildings()});gl.on('move',updatePointerRotation);gl.on('render',()=>{
  if(!active||!ready)return;
  if(pending&&(routeRef!==pending.route||!gl.getSource('lapan-route'))&&gl.isStyleLoaded?.())draw(pending.p,pending.route,true);
  if(turnArrow&&!gl.getSource('lapan-turn-arrow'))paintTurnArrow();
@@ -348,8 +388,6 @@ function paintTurnArrow(){
    const {fill,outline}=turnArrowColors();
    gl.setPaintProperty('lapan-turn-casing','line-color',outline);
    gl.setPaintProperty('lapan-turn-shaft','line-color',fill);
-   gl.setPaintProperty('lapan-turn-head','fill-color',fill);
-   gl.setPaintProperty('lapan-turn-head','fill-outline-color',outline);
    paintedTurnSkin=sunset();
   }
   return;
@@ -358,12 +396,10 @@ function paintTurnArrow(){
  gl.addSource('lapan-turn-arrow',{type:'geojson',data:turnArrow});
  const {fill,outline}=turnArrowColors();
  paintedTurnSkin=sunset();
- for(const [id,color,width] of [['casing',outline,6.5],['shaft',fill,4]]){
-  gl.addLayer({id:'lapan-turn-'+id,type:'line',source:'lapan-turn-arrow',filter:['==',['geometry-type'],'LineString'],
-   layout:{'line-cap':'butt','line-join':'round'},paint:{'line-color':color,'line-width':width}});
+ for(const [id,color,width] of [['casing',outline,5.5],['shaft',fill,3.2]]){
+  gl.addLayer({id:'lapan-turn-'+id,type:'line',source:'lapan-turn-arrow',
+   layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':color,'line-width':width}});
  }
- gl.addLayer({id:'lapan-turn-head',type:'fill',source:'lapan-turn-arrow',
-  filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':fill,'fill-outline-color':outline}});
 }
 function drawCongestion(route){
  if(!gl||!ready)return;
@@ -371,8 +407,8 @@ function drawCongestion(route){
  if(gl.getSource('lapan-congestion'))gl.getSource('lapan-congestion').setData(data);
  else{
   gl.addSource('lapan-congestion',{type:'geojson',data});
-  gl.addLayer({id:'lapan-congestion-line',type:'line',source:'lapan-congestion',filter:['!', ['has','community']],layout:{'line-cap':'butt','line-join':'round'},paint:{'line-color':['get','color'],'line-width':8.4}});
-  gl.addLayer({id:'lapan-community-traffic-line',type:'line',source:'lapan-congestion',filter:['has','community'],layout:{'line-cap':'butt','line-join':'round'},paint:{'line-color':['get','color'],'line-width':8.4,'line-dasharray':[1.5,.75]}});
+  gl.addLayer({id:'lapan-congestion-line',type:'line',source:'lapan-congestion',filter:['!', ['has','community']],layout:{'line-cap':'butt','line-join':'round'},paint:{'line-color':['get','color'],'line-width':7}});
+  gl.addLayer({id:'lapan-community-traffic-line',type:'line',source:'lapan-congestion',filter:['has','community'],layout:{'line-cap':'butt','line-join':'round'},paint:{'line-color':['get','color'],'line-width':7,'line-dasharray':[1.5,.75]}});
  }
 }
 root.LapanTrafficColors?.subscribe(route=>{if(active&&route===routeRef)drawCongestion(route)});
@@ -399,14 +435,14 @@ function updatePointerRotation(){
 }
 function draw(p,route,first=false){if(!ready||!active)return;const raw=[p.coords.longitude,p.coords.latitude],near=math.nearest(raw,route.geometry.coordinates),snapped=near.distance<35&&(p.coords.accuracy||0)<60,target=snapped?near.point:raw,speed=p.coords.speed;const matchedPoint=routeProgress.position(matchedDistance);
 const routeAligned=snapped&&math.distance(target,matchedPoint)<8;
-if(routeAligned)target.splice(0,2,...matchedPoint);
+if(routeAligned)target.splice(0,2,...routeProgress.displayPosition(matchedDistance));
 const previous=rendered||target,moved=math.distance(previous,target);let nextHeading=Number.isFinite(p.coords.heading)&&Number.isFinite(speed)&&speed>2?p.coords.heading:moved>4?math.bearing(previous,target):heading||near.bearing;nextHeading=math.angle(heading,nextHeading);if(moved<3&&(!Number.isFinite(speed)||speed<1))target.splice(0,2,...previous);const now=performance.now(),ms=motion()||first||!rendered||resetAnimation?0:Math.min(1400,Math.max(600,now-lastTime));lastTime=now;resetAnimation=false;const fromHeading=heading;heading=first?nextHeading:fromHeading+(nextHeading-fromHeading)*0.65;
-if((routeRef!==route||!gl.getSource('lapan-route'))&&(!gl.isStyleLoaded||gl.isStyleLoaded())){routeRef=route;drawFinishFlag(route.geometry.coordinates.at(-1));const geo=routeAhead(drawnDistance);if(gl.getSource('lapan-route'))gl.getSource('lapan-route').setData(geo);else{gl.addSource('lapan-route',{type:'geojson',data:geo});gl.addLayer({id:'lapan-route-halo',type:'line',source:'lapan-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':sunset()?'#ffe2d6':'#fff','line-width':14.4,'line-opacity':0.9}});gl.addLayer({id:'lapan-route-line',type:'line',source:'lapan-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':sunset()?'#ff6c9b':'#16bc68','line-width':8.4}})}drawCongestion(route);paintTurnArrow()}
+if((routeRef!==route||!gl.getSource('lapan-route'))&&(!gl.isStyleLoaded||gl.isStyleLoaded())){routeRef=route;drawFinishFlag((displayFor(route)?.coords||route.geometry.coordinates).at(-1));const geo=routeAhead(drawnDistance);if(gl.getSource('lapan-route'))gl.getSource('lapan-route').setData(geo);else{gl.addSource('lapan-route',{type:'geojson',data:geo});gl.addLayer({id:'lapan-route-halo',type:'line',source:'lapan-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':sunset()?'#ffe2d6':'#fff','line-width':12,'line-opacity':0.9}});gl.addLayer({id:'lapan-route-line',type:'line',source:'lapan-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':sunset()?'#ff6c9b':'#16bc68','line-width':7}})}drawCongestion(route);paintTurnArrow()}
 cancelAnimationFrame(frame);const start=performance.now(),fromDistance=vehicleDistance;
-const animateOnRoute=routeAligned&&math.distance(previous,routeProgress.position(fromDistance))<8;
+const animateOnRoute=routeAligned&&math.distance(previous,routeProgress.displayPosition(fromDistance))<8;
 function tick(time){if(!active||!marker)return;const t=ms?Math.min(1,(time-start)/ms):1,e=t*t*(3-2*t);rendered=[previous[0]+(target[0]-previous[0])*e,previous[1]+(target[1]-previous[1])*e];pointerBearing=snapped?near.bearing:fromHeading+(heading-fromHeading)*e;
  const distance=fromDistance+(matchedDistance-fromDistance)*e;
- if(animateOnRoute)rendered=routeProgress.position(distance);
+ if(animateOnRoute)rendered=routeProgress.displayPosition(distance);
  if(animateOnRoute||t===1)vehicleDistance=distance;
  marker.setLngLat(rendered);
  if(animateOnRoute||t===1)paintAhead(route,distance,time,t===1);
@@ -414,7 +450,7 @@ function tick(time){if(!active||!marker)return;const t=ms?Math.min(1,(time-start
  tick(start);
  if(following){
   const box=gl.getContainer();
-  const zoom=(tilt?17.3:16.5)+(isManeuverZoom()?0.9:0);
+  const zoom=cameraZoom(isManeuverZoom());
   const offset=root.LapanNavLayout?.cameraOffset(box.getBoundingClientRect())||
    [0,tilt?Math.min(130,box.clientHeight*.16):Math.min(90,box.clientHeight*.12)];
   gl.easeTo({center:target,zoom,pitch:cameraPitch(),bearing:heading,offset,duration:ms,easing:t=>t*t*(3-2*t)});
@@ -422,18 +458,23 @@ function tick(time){if(!active||!marker)return;const t=ms?Math.min(1,(time-start
  $('driveSpeed').textContent=Number.isFinite(speed)&&speed>=0?String(Math.round(speed*3.6)):'—';
  $('driveMode').disabled=false;
 }
-root.LapanDrive={isManeuverZoom,turnArrowColors,turnArrow:math.turnArrow,setTurnArrow(data){turnArrow=data;paintTurnArrow()},update(p,route){if(!route?.geometry?.coordinates?.length)return;
+root.LapanDrive={isManeuverZoom,turnArrowColors,turnArrow:math.turnArrow,displayGeometry(route){return displayFor(route)?.geometry||route.geometry},planningTraffic(route){const features=root.LapanTrafficColors?.features(route);if(!features||!displayFor(route))return features;return math.routeProgress(route.geometry.coordinates,route.legs,route).traffic(features)(0)},setTurnArrow(data){turnArrow=data;paintTurnArrow()},update(p,route){if(!route?.geometry?.coordinates?.length)return;
  const coords=route.geometry.coordinates;
  if(coords!==progressGeometry){
-  progressGeometry=coords;routeProgress=math.routeProgress(coords,route.legs);
+  progressGeometry=coords;routeProgress=math.routeProgress(coords,route.legs,route);
   matchedDistance=drawnDistance=vehicleDistance=0;trimTraffic=null;lastPaint=-Infinity;resetAnimation=false;
   cancelAnimationFrame(frame);rendered=null;
  }
  matchedDistance=routeProgress.update([p.coords.longitude,p.coords.latitude],p.coords.accuracy||0);
  resetAnimation||=routeProgress.rejoined;
- if(!active||routeRef!==route)progress('Drawing route…');active=true;pending={p,route};const raw=[p.coords.longitude,p.coords.latitude];if(!gl&&!rendererFailed)init(raw);if(ready){document.body.classList.add('drive-ready');const box=gl.getContainer();if(box.clientWidth===driveWidth&&box.clientHeight===driveHeight)draw(p,route,!rendered)}},remaining(route){return route.geometry?.coordinates===progressGeometry?routeProgress.remaining(matchedDistance):route.geometry?.coordinates},
- trafficAhead(route,refresh){return route.geometry?.coordinates===progressGeometry?trafficAhead(route,matchedDistance,refresh):root.LapanTrafficColors?.features(route)},stop(){progress(null);active=false;turnArrow=null;paintTurnArrow();
- progressGeometry=null;routeProgress=null;matchedDistance=drawnDistance=vehicleDistance=0;trimTraffic=null;trafficData=null;resetAnimation=false;rendererFailed=false;pending=null;rendered=null;routeRef=null;finishFlag?.remove();finishFlag=null;lastTime=0;heading=0;following=true;cancelAnimationFrame(frame);gl?.stop();document.body.classList.remove('drive-ready');$('driveSpeed').textContent='—'},reportMap(){return active&&ready?gl:null},isReady(){return active&&ready},resize(){if(ready&&active&&resizeDrive()){if(following&&pending)draw(pending.p,pending.route,true);root.requestAnimationFrame?.(collapseCredits)}},suspendGestures(){
+ if(!active||routeRef!==route)progress('Drawing route…');active=true;pending={p,route};const raw=[p.coords.longitude,p.coords.latitude];if(!gl&&!rendererFailed)init(raw);if(ready){document.body.classList.add('drive-ready');const box=gl.getContainer();if(box.clientWidth===driveWidth&&box.clientHeight===driveHeight)draw(p,route,!rendered)}},remaining(route){return route.geometry?.coordinates===progressGeometry?routeProgress.remaining(matchedDistance):(displayFor(route)?.coords||route.geometry?.coordinates)},
+ trafficAhead(route,refresh){return route.geometry?.coordinates===progressGeometry?trafficAhead(route,matchedDistance,refresh):this.planningTraffic(route)},stop(){progress(null);active=false;turnArrow=null;paintTurnArrow();
+ progressGeometry=null;routeProgress=null;matchedDistance=drawnDistance=vehicleDistance=0;trimTraffic=null;trafficData=null;resetAnimation=false;rendererFailed=false;pending=null;rendered=null;routeRef=null;finishFlag?.remove();finishFlag=null;lastTime=0;heading=0;following=true;cancelAnimationFrame(frame);gl?.stop();document.body.classList.remove('drive-ready');$('driveSpeed').textContent='—'},settleArrival(){
+ if(!ready||!active)return;
+ cancelAnimationFrame(frame);
+ gl.stop();
+ if(pending)draw(pending.p,pending.route,true);
+},reportMap(){return active&&ready?gl:null},isReady(){return active&&ready},resize(){if(ready&&active&&resizeDrive()){if(following&&pending)draw(pending.p,pending.route,true);root.requestAnimationFrame?.(collapseCredits)}},suspendGestures(){
  const current=gl;
  if(!current)return;
  current.stop();

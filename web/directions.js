@@ -30,14 +30,16 @@ else if(type==='exit roundabout'||type==='exit rotary')action=T('Exit the rounda
 else if(type==='turn'||type==='end of road')action=direction==='uturn'?T('Make a U-turn'):T('Turn');
 else if(type==='continue'||type==='new name'||type==='notification'||!type)action=T('Continue');
 else action=T('Turn');
-if(direction&&direction!=='uturn'&&!(['fork','on ramp'].includes(type)&&m.branch==='middle')&&!(on&&type==='depart')&&!['roundabout','rotary','exit roundabout','exit rotary'].includes(type))action+=' '+T(direction);
+if(direction&&direction!=='uturn'&&!(type==='off ramp'&&['straight','unknown'].includes(direction))&&!(['fork','on ramp'].includes(type)&&m.branch==='middle')&&!(on&&type==='depart')&&!['roundabout','rotary','exit roundabout','exit rotary'].includes(type))action+=' '+T(direction);
 if(exit&&type!=='off ramp'&&!['roundabout','rotary','roundabout turn','exit roundabout','exit rotary'].includes(type))action+=' · '+T('Exit {x}',{x:exit});
 const road=[ref,name&&name.toLowerCase()!==ref.toLowerCase()?name:''].filter(Boolean).join(' · ');if(road)action+=' · '+road;if(toward&&toward.toLowerCase()!==name.toLowerCase())action+=' '+T('toward {x}',{x:toward});return action;
 }
-// Speech uses structured manoeuvres and signed numbers, never long street names or destinations.
-function speech(step={}){
+// Speech uses structured manoeuvres with optional signed road and exit numbers.
+function speech(step={}, {includeRoadNumbers=true}={}){
  const number=value=>clean(value).split(';').map(s=>s.trim()).find(s=>/^(?:[A-Za-z]{0,3}\s*)?\d+[A-Za-z]?(?:[-/]\d+[A-Za-z]?)?$/.test(s))||'';
- const ref=number(step.ref),exit=exitNumbers(step)[0]||'',m=step.maneuver||{},type=clean(m.type).replaceAll('_',' '),mod=clean(m.modifier),{T}=words(true);
+ const ref=includeRoadNumbers?number(step.ref):'';
+ const exit=includeRoadNumbers?(exitNumbers(step)[0]||''):'';
+ const m=step.maneuver||{},type=clean(m.type).replaceAll('_',' '),mod=clean(m.modifier),{T}=words(true);
  const side=mod.endsWith('left')?'left':mod.endsWith('right')?'right':'';
  let text=format({...step,instruction:'',guidanceText:'',name:'',destinations:'',ref:'',exits:exit},true);
  if(type==='depart')text=T('Continue');
@@ -58,9 +60,9 @@ function speech(step={}){
  if(ref&&type!=='arrive')text+=', '+T('route {x}',{x:ref});
  return text.replaceAll(' · ', ', ');
 }
-function prompt(step,metres){
+function prompt(step,metres,options){
  const {T}=words(true),arriving=step?.maneuver?.type==='arrive';
- const action=arriving?T('You’ll reach your destination'):speech(step);
+ const action=arriving?T('You’ll reach your destination'):speech(step,options);
  if(!Number.isFinite(metres)||metres<25)return (arriving?T('Your destination is just ahead'):action)+'.';
  const unit=metres<100?10:50;
  const rounded=Math.round(metres/unit)*unit;
@@ -96,10 +98,11 @@ function badges(step={},message=format(step)){
 const badgeRenders=new WeakMap();
 // Turn arrows for the driving banner. Own artwork, drawn with strokes so they take the banner's text colour.
 const svg=body=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
-const ICONS={straight:svg('<path d="M12 21V4"/><path d="M5.5 10.5L12 4l6.5 6.5"/>'),right:svg('<path d="M6 21v-7a4 4 0 0 1 4-4h9"/><path d="M14.5 5.5L19 10l-4.5 4.5"/>'),left:svg('<path d="M18 21v-7a4 4 0 0 0-4-4H5"/><path d="M9.5 5.5L5 10l4.5 4.5"/>'),uturn:svg('<path d="M7 21V9.5a4.5 4.5 0 0 1 9 0V16"/><path d="M12.5 12.5L16 16.5l3.5-4"/>'),'fork-right':svg('<path d="M8 21v-5l8-8"/><path d="M10 6h6v6"/>'),'fork-left':svg('<path d="M16 21v-5L8 8"/><path d="M14 6H8v6"/>'),roundabout:svg('<circle cx="12" cy="14" r="4" stroke-width="2.2"/><path d="M12 22v-4" stroke-width="2.2"/><path d="M12 10V3.2" stroke-width="2.2"/><path d="M8.6 6.4L12 3l3.4 3.4" stroke-width="2.2"/>'),arrive:svg('<path d="M6 21V4"/><path d="M6 5h12l-3 4 3 4H6"/>')};
+const ICONS={exit:svg('<rect x="2" y="6" width="20" height="12" rx="2" stroke-width="1.5"/><text x="12" y="14.6" text-anchor="middle" font-family="sans-serif" font-size="7.2" font-weight="800" fill="currentColor" stroke="none">EXIT</text>'),straight:svg('<path d="M12 21V4"/><path d="M5.5 10.5L12 4l6.5 6.5"/>'),right:svg('<path d="M6 21v-7a4 4 0 0 1 4-4h9"/><path d="M14.5 5.5L19 10l-4.5 4.5"/>'),left:svg('<path d="M18 21v-7a4 4 0 0 0-4-4H5"/><path d="M9.5 5.5L5 10l4.5 4.5"/>'),uturn:svg('<path d="M7 21V9.5a4.5 4.5 0 0 1 9 0V16"/><path d="M12.5 12.5L16 16.5l3.5-4"/>'),'fork-right':svg('<path d="M8 21v-5l8-8"/><path d="M10 6h6v6"/>'),'fork-left':svg('<path d="M16 21v-5L8 8"/><path d="M14 6H8v6"/>'),roundabout:svg('<circle cx="12" cy="14" r="4" stroke-width="2.2"/><path d="M12 22v-4" stroke-width="2.2"/><path d="M12 10V3.2" stroke-width="2.2"/><path d="M8.6 6.4L12 3l3.4 3.4" stroke-width="2.2"/>'),arrive:svg('<path d="M6 21V4"/><path d="M6 5h12l-3 4 3 4H6"/>')};
 function iconName(step={}){
  const m=step.maneuver||{},type=clean(m.type).replaceAll('_',' '),mod=clean(m.modifier),side=/\bleft\b/.test(mod)?'left':/\bright\b/.test(mod)?'right':'';
  if(type==='arrive')return 'arrive';if(/roundabout|rotary/.test(type))return 'roundabout';if(mod==='uturn')return 'uturn';
+ if(type==='off ramp')return side==='left'?'fork-left':side==='right'?'fork-right':'exit';
  if(type==='fork'||/ramp/.test(type))return side==='left'?'fork-left':side==='right'?'fork-right':'straight';
  return side||'straight';
 }

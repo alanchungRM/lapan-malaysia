@@ -18,7 +18,24 @@ function jamAhead(model,progress,features){
  return nearest;
 }
 const time=(seconds,now=Date.now())=>new Intl.DateTimeFormat('en-MY',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Kuala_Lumpur'}).format(new Date(now+Math.max(0,seconds)*1000));
-if(typeof module==='object')module.exports={segments,remaining,time,jamAhead};
+// A newly reconstructed TomTom traffic trace may still follow the original
+// junction. Do not move those traffic colours onto the verified turn channel.
+function junctionTrafficSections(sections,correction,remainingCoords){
+ const bounds=correction?.bounds,source=Array.isArray(sections)?sections:[];
+ if(!bounds)return {sections:source,unverified:false};
+ const overlaps=(a,b)=>Math.min(a[0],b[0])<=bounds.east&&Math.max(a[0],b[0])>=bounds.west&&Math.min(a[1],b[1])<=bounds.north&&Math.max(a[1],b[1])>=bounds.south;
+ if(!remainingCoords.some((p,i)=>i>0&&overlaps(remainingCoords[i-1],p)))return {sections:source,unverified:false};
+ const filtered=[];
+ for(const section of source){
+  const points=section.geometry?.coordinates;if(!Array.isArray(points))continue;
+  let run=[];
+  const flush=()=>{if(run.length>1)filtered.push({...section,geometry:{...section.geometry,coordinates:run}});run=[]};
+  for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];if(overlaps(a,b)){flush();continue}if(!run.length)run.push(a);run.push(b)}
+  flush();
+ }
+ return {sections:filtered,unverified:true};
+}
+if(typeof module==='object')module.exports={segments,remaining,time,jamAhead,junctionTrafficSections};
 const liveProvider=p=>p==='TomTom'||p==='HERE';
 const TRAFFIC_REFRESH_MS=600000,UNCONGESTED_REFRESH_MS=1200000;
 function trafficInterval(delay,sections){return Number.isFinite(delay)&&delay>=0&&delay<=30&&!(Array.isArray(sections)&&sections.some(s=>s?.severity==='moderate'||s?.severity==='heavy'))?UNCONGESTED_REFRESH_MS:TRAFFIC_REFRESH_MS}
@@ -125,7 +142,7 @@ function refreshInterval(){
 // Unknown conditions use ten minutes; rerouting remains independent.
 return traffic?.interval||TRAFFIC_REFRESH_MS;
 }
-async function refresh(){if(!root.document||!current||current.bayuCrossover||!left||left.arrived||pending||(Number.isFinite(trafficSeconds())&&trafficSeconds()<300)||document.visibilityState==='hidden'||!document.body.classList.contains('guiding')||!liveProvider(current.provider)||paused||stopped||Date.now()-attemptAt<refreshInterval())return;const coords=coordinates();if(coords.length<2||coords.length>20000)return;attemptAt=Date.now();const route=current,base=left.seconds,token=++requestId,controller=new AbortController();pending=controller;render();try{const response=await fetch('/api/traffic-eta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({coordinates:coords,vehicle:route.vehicle||'car',...(route.provider==='HERE'?{provider:'HERE',hereRouteHandle:route.hereRouteHandle}:{})}),signal:controller.signal});const data=await response.json();if(token!==requestId||route!==current)return;if(!response.ok||!Number.isFinite(data.seconds))throw Error();traffic={seconds:data.seconds,base,at:new Date(data.checkedAt).getTime(),delay:data.delaySeconds,interval:trafficInterval(data.delaySeconds,data.trafficSections)};if(!Number.isFinite(traffic.at))traffic=null;route.trafficSections=traffic&&Array.isArray(data.trafficSections)?data.trafficSections:[];route.trafficCheckedAt=traffic?data.checkedAt:null;route.trafficDelay=traffic?data.delaySeconds:null;root.LapanTrafficColors?.changed(route)}catch(e){if(token===requestId&&e.name!=='AbortError'){traffic=null;route.trafficSections=[];route.trafficCheckedAt=null;root.LapanTrafficColors?.changed(route)}}finally{if(token===requestId){pending=null;render()}}}
+async function refresh(){if(!root.document||!current||current.bayuCrossover||!left||left.arrived||pending||(Number.isFinite(trafficSeconds())&&trafficSeconds()<300)||document.visibilityState==='hidden'||!document.body.classList.contains('guiding')||!liveProvider(current.provider)||paused||stopped||Date.now()-attemptAt<refreshInterval())return;const coords=coordinates();if(coords.length<2||coords.length>20000)return;attemptAt=Date.now();const route=current,base=left.seconds,token=++requestId,controller=new AbortController();pending=controller;render();try{const response=await fetch('/api/traffic-eta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({coordinates:coords,vehicle:route.vehicle||'car',...(route.provider==='HERE'?{provider:'HERE',hereRouteHandle:route.hereRouteHandle}:{})}),signal:controller.signal});const data=await response.json();if(token!==requestId||route!==current)return;if(!response.ok||!Number.isFinite(data.seconds))throw Error();const safe=junctionTrafficSections(data.trafficSections,route.generalJunction,coords),delay=safe.unverified?null:data.delaySeconds;traffic={seconds:safe.unverified?Math.max(base,data.seconds):data.seconds,base,at:new Date(data.checkedAt).getTime(),delay,interval:trafficInterval(delay,safe.sections)};if(!Number.isFinite(traffic.at))traffic=null;route.trafficSections=traffic?safe.sections:[];route.trafficCheckedAt=traffic?data.checkedAt:null;route.trafficDelay=traffic?delay:null;root.LapanTrafficColors?.changed(route)}catch(e){if(token===requestId&&e.name!=='AbortError'){traffic=null;route.trafficSections=[];route.trafficCheckedAt=null;root.LapanTrafficColors?.changed(route)}}finally{if(token===requestId){pending=null;render()}}}
 // Only Start and a fresh GPS fix can unlock traffic after End or arrival.
 // Preserve attemptAt across stop/start so a planned or just-issued request keeps its cooldown.
 const api={setRoute,trafficOpportunity(route){

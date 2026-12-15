@@ -14,9 +14,15 @@ export async function routingSetting(env={}){
  return row&&routingProviders.includes(row.provider)&&(row.provider!=='Valhalla'||valhallaEndpoint(env))?{provider:row.provider,revision:row.revision,updatedAt:row.updated_at}:{provider:fallback,revision:0,updatedAt:null}}
  catch{return {provider:'OSRM',revision:0,updatedAt:null,unavailable:true}}
 }
+// Self-hosted public builds configure geometry using server environment variables.
+function publicTomTomGeometry(env={}){
+ const requested=env.TOMTOM_GEOMETRY_MODE;
+ if(requested==='original'||requested==='full')return requested;
+ return ['production','staging'].includes(env.LAPAN_ENVIRONMENT)&&(requested==='hybrid'||!requested)?'hybrid':'full';
+}
 export async function routingConfiguration(request,env){
  if(!['GET','HEAD'].includes(request.method))return Response.json({error:'GET required'},{status:405});
- const setting=await routingSetting(env);return new Response(request.method==='HEAD'?null:JSON.stringify({provider:setting.provider,revision:setting.revision,tomTomGeometry:env.TOMTOM_GEOMETRY_MODE==='original'?'original':'full',tomTomGeometryRevision:0}),{headers:{'Content-Type':'application/json','Cache-Control':'private, no-store'}});
+ const setting=await routingSetting(env);return new Response(request.method==='HEAD'?null:JSON.stringify({provider:setting.provider,revision:setting.revision,tomTomGeometry:publicTomTomGeometry(env),tomTomGeometryRevision:0}),{headers:{'Content-Type':'application/json','Cache-Control':'private, no-store'}});
 }
 export async function dispatchRoute(request,env,estimateTolls){
  // Keep all provider selection authoritative on the server.
@@ -29,7 +35,7 @@ export async function dispatchRoute(request,env,estimateTolls){
  if(setting.provider==='Valhalla')return planValhallaRoute(env,body,estimateTolls);
  let response=setting.provider==='HERE'
   ?await planHereRoute(request,env,body,estimateTolls)
-  :await planLiveRoute(request,{...env,TOMTOM_ROUTING_DISABLED:'false'},estimateTolls);
+  :await planLiveRoute(request,{...env,TOMTOM_ROUTING_DISABLED:'false',TOMTOM_GEOMETRY_MODE:publicTomTomGeometry(env)},estimateTolls);
  if(setting.provider==='TomTom'&&!response.ok&&valhallaEndpoint(env)){
   const failure=await response.clone().json();
   if(failure.allowBasic===true||failure.code==='restricted-route'){
@@ -52,5 +58,5 @@ export async function dispatchTraffic(request,env){
  if(body.vehicle!==undefined&&!['car','motorcycle'].includes(body.vehicle))return Response.json({error:'Invalid vehicle'},{status:400});
  const provider=body.provider||'TomTom';
  if(provider!==setting.provider)return Response.json({error:'Routing provider changed. Refresh or replan this route before requesting traffic.'},{status:409});
- return provider==='HERE'?hereTraffic(request,env,body):trafficETA(request,{...env,TOMTOM_ROUTING_DISABLED:'false'});
+ return provider==='HERE'?hereTraffic(request,env,body):trafficETA(request,{...env,TOMTOM_ROUTING_DISABLED:'false',TOMTOM_GEOMETRY_MODE:publicTomTomGeometry(env)});
 }

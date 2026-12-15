@@ -4,7 +4,7 @@
  const controls=document.getElementById('driveControls');
  const hud=document.getElementById('driveHud');
  const build=document.querySelector?.('.staging-build');
- const actions=['reportAsk','awakeWarning'].map(id=>document.getElementById(id));
+ const actions=['reportAsk','navFeedback'].map(id=>document.getElementById(id));
  const overlays=[controls,turn,footer,rail,...actions].filter(Boolean).map(node=>({node,home:node.parentNode,next:node.nextSibling}));
  const tray=document.getElementById('driveMore');
  const landscape=matchMedia('(orientation: landscape)');
@@ -37,7 +37,12 @@
   if(build)setSize('--nav-build-height',build.getBoundingClientRect().height);
   const f=footer.getBoundingClientRect(),t=turn.getBoundingClientRect(),r=rail.getBoundingClientRect();
   if(f.height>0)setSize('--nav-footer-height',f.height);
-  if(t.height>0)setSize('--nav-turn-bottom',t.bottom);
+  if(t.height>0){
+   setSize('--nav-turn-bottom',t.bottom);
+   // Landscape uses the space beside the left-side instruction/arrival cards.
+   setSize('--nav-feedback-top',Math.max(0,t.bottom-t.height));
+   setSize('--nav-feedback-side-left',Math.max(t.right,f.right)+12);
+  }
   if(!r.width)return;
   const intersectsX=card=>card.width>0&&card.left<r.right+12&&card.right>r.left-12;
   const touchesTurn=intersectsX(t),touchesTrip=intersectsX(f);

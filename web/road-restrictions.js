@@ -2,6 +2,10 @@
 (function(root){
 // Manual entries use {id, name, reason, addedAt, west, south, east, north}.
 const areas=[
+ {id:'bayu-impian-28-closed-access',name:'Jalan Bayu Impian 28 residential entrance',
+  reason:'Reported closed to public traffic',addedAt:'2026-12-03',
+  // Cover the access fork north of the main road and south of 28E.
+  west:101.44869,south:2.97483,east:101.44884,north:2.97499},
  {id:'delima-bayu-impian-east-access-divider',name:'Persiaran Delima / Bayu Impian east access',
   reason:'Reported physical divider blocks right turn across the median',addedAt:'2026-11-14',
   // Between the two carriageways. Keep the mapped left exit and entrance north of the divider open.

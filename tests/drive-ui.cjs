@@ -15,7 +15,7 @@ U.paintTrip(node,'Route guidance');assert.equal(node.plain,'Route guidance');
 
 // Turn arrows and sign colours.
 const step=(type,modifier,extra={})=>({maneuver:{type,modifier},...extra});
-for(const [s,icon] of [[step('turn','left'),'left'],[step('turn','right'),'right'],[step('turn','straight'),'straight'],[step('continue','straight'),'straight'],[step('turn','slight right'),'right'],[step('turn','sharp left'),'left'],[step('fork','slight right'),'fork-right'],[step('off ramp','slight left'),'fork-left'],[step('depart','straight'),'straight'],[step('turn','uturn'),'uturn'],[step('fork','left'),'fork-left'],[step('fork','right'),'fork-right'],[step('off ramp','right'),'fork-right'],[step('on ramp','left'),'fork-left'],[step('off ramp','straight'),'straight'],[step('roundabout','left'),'roundabout'],[step('arrive','straight'),'arrive'],[{},'straight']])assert.equal(D.iconName(s),icon,JSON.stringify(s));
+for(const [s,icon] of [[step('turn','left'),'left'],[step('turn','right'),'right'],[step('turn','straight'),'straight'],[step('continue','straight'),'straight'],[step('turn','slight right'),'right'],[step('turn','sharp left'),'left'],[step('fork','slight right'),'fork-right'],[step('off ramp','slight left'),'fork-left'],[step('depart','straight'),'straight'],[step('turn','uturn'),'uturn'],[step('fork','left'),'fork-left'],[step('fork','right'),'fork-right'],[step('off ramp','right'),'fork-right'],[step('on ramp','left'),'fork-left'],[step('off ramp','straight'),'exit'],[step('roundabout','left'),'roundabout'],[step('arrive','straight'),'arrive'],[{},'straight']])assert.equal(D.iconName(s),icon,JSON.stringify(s));
 for(const name of ['straight','left','right','uturn','fork-left','fork-right','roundabout','arrive']){assert.ok(D.ICONS[name].startsWith('<svg')&&D.ICONS[name].includes('aria-hidden="true"'),name);assert.ok(!/<script|on\w+=|href/i.test(D.ICONS[name]),'static artwork only')}
 assert.equal(D.expressway({ref:'E33'}),true);assert.equal(D.expressway({ref:'AH2'}),true);assert.equal(D.expressway({ref:'E 1'}),true);assert.equal(D.expressway({ref:'3113'}),false);assert.equal(D.expressway({ref:'FT1'}),false);assert.equal(D.expressway({ref:'3113;E36'}),true);
 assert.equal(D.expressway({maneuver:{type:'off ramp'}}),true);assert.equal(D.expressway({exits:'214'}),true);assert.equal(D.expressway({name:'Jalan Ampang'}),false);
@@ -49,6 +49,8 @@ assert.match(css,/#navBar #stop\{background:var\(--bad-fill\)/);assert.match(css
 const landscapeRules=css.slice(css.indexOf('@media (orientation:landscape){\n html body.guiding :is(#navpanel,#navBar)'));
 assert.match(landscapeRules,/#navpanel #navThen:not\(\[hidden\]\)\{[^}]*font-size:13px/);
 assert.doesNotMatch(landscapeRules,/#navThen[^{]*\{[^}]*display:none/);
+assert.doesNotMatch(landscapeRules,/#navWarnings\s*\{[^}]*position:\s*fixed/,'warnings stay in the turn card');
+assert.doesNotMatch(landscapeRules,/#navWarnings[^{}]*::before\{[^}]*display:\s*none/,'landscape keeps warning icons');
 // The tray is closed by default and cannot be stuck open or hidden behind the trip bar.
 const base=fs.readFileSync('web/mobile.css','utf8');assert.match(base,/body\.guiding:not\(\.drive-more\) #driveMore[^{]*\{display:none!important\}/);assert.match(base,/body\.guiding #driveControls\{overflow:visible!important\}/);
 

@@ -2,6 +2,27 @@
 
 Public feature updates and fixes. Dates use Malaysia time.
 
+## [1.0.52] — 2026-12-15
+
+Better route alignment and clearer navigation
+
+### Improved
+
+- Introduced TomTom and Valhalla hybrid route alignment (Beta) for better alignment with OpenStreetMap roads on eligible car routes, while retaining TomTom live traffic information.
+- Adjusted the 2D and 3D navigation zoom levels to provide a wider view of surrounding roads and upcoming junctions.
+- Improved Kokoro Heart and Yasmin voice guidance by omitting signed road and highway exit numbers from spoken instructions, while retaining manoeuvre directions, distances and roundabout exit order.
+- Simplified the route options interface by removing technical routing status information while retaining relevant safety warnings.
+
+### Fixed
+
+- Corrected misleading straight-arrow instructions for left and right highway exits, including visual and spoken guidance.
+- Resolved overlapping notification panels underneath the main navigation instruction panel.
+- Fixed reported routing, turning, U-turn and junction guidance issues.
+
+> Hybrid alignment is experimental and may fall back to the original full-precision TomTom geometry when matching cannot be validated. Road conditions and restrictions can change; follow road signs and actual conditions.
+
+[GitHub history](https://github.com/alanchungRM/lapan-malaysia/commits/main/)
+
 ## [1.0.51] — 2026-12-12
 
 More Quick Stops and improved route feedback

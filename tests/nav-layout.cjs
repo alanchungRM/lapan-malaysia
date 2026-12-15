@@ -19,6 +19,7 @@ const mapWrap={insertBefore(node,before){node.parentNode=this;assert.equal(befor
 const controls={parentNode:mapWrap,nextSibling:{},getBoundingClientRect:()=>({left:810,width:44})};
 controls.nextSibling.parentNode=mapWrap;
 for(const node of [turn,rail]){node.parentNode=mapWrap;node.nextSibling={parentNode:mapWrap}}
+const feedback={parentNode:mapWrap,nextSibling:{parentNode:mapWrap}};
 const tray={getBoundingClientRect:()=>({width:0,height:0})};
 let hudMounts=0;
 const hud={
@@ -26,7 +27,7 @@ const hud={
  insertBefore(node,before){assert.equal(before,null);node.parentNode=this;hudMounts++},
 };
 const reportDialog={open:false,close(){this.open=false}};
-const elements={reportDialog,driveHud:hud,driveMore:tray,navBar:footer,navpanel:turn,routeRail:rail,driveControls:controls};
+const elements={reportDialog,driveHud:hud,navFeedback:feedback,driveMore:tray,navBar:footer,navpanel:turn,routeRail:rail,driveControls:controls};
 const events={};
 let observer, guidance, guiding=false;
 const body={classList:{contains:()=>guiding},insertBefore(node,before){node.parentNode=this;assert.equal(before,null)}};
@@ -47,6 +48,8 @@ guidance();
 measure();
 assert.equal(controls.parentNode,hud,'driving controls are outside the map layer');
 assert.equal(footer.parentNode,hud);
+assert.equal(feedback.parentNode,hud,'warning and spinner stay in a common viewport stack');
+assert.equal(styles.get('--nav-turn-bottom'),'232px');
 assert.equal(styles.get('--rail-card-top'),'252px');
 assert.equal(styles.get('--nav-build-height'),'20px');
 buildHeight=34;
@@ -59,6 +62,7 @@ assert.equal(attrs.has('data-no-room'),false);
 turn.getBoundingClientRect=()=>({left:12,right:399,bottom:648,width:387,height:580});
 observer();
 measure();
+assert.equal(styles.get('--nav-turn-bottom'),'648px','feedback follows a turn card that expands');
 assert.equal(attrs.has('data-no-room'),true,'hide the rail if both cards occupy the available space');
 
 const mapBox={left:0,right:900,width:900,height:400};
@@ -79,6 +83,8 @@ measure();
 assert.equal(styles.get('--rail-card-top'),'0px');
 assert.equal(styles.get('--rail-card-bottom'),'0px');
 assert.equal(styles.get('--rail-label-width'),'57px');
+assert.equal(styles.get('--nav-feedback-top'),'64px');
+assert.equal(styles.get('--nav-feedback-side-left'),'402px','landscape feedback begins beside both left-side cards');
 const [x,y]=browser.LapanNavLayout.cameraOffset(mapBox);
 assert.equal(x,96,'the pointer is centred between the cards and right-side rail');
 assert.ok(y>0,'leave room to see the route ahead');
@@ -99,7 +105,7 @@ footer.getBoundingClientRect=()=>({left:12,right:399,top:702,width:387,height:10
 events.orientationchange();measure();
 assert.equal(styles.get('--rail-card-top'),'252px');
 assert.equal(attrs.has('data-no-room'),false);
-assert.equal(hudMounts,3,'the same controls stay mounted across both rotations and the landscape action');
+assert.equal(hudMounts,4,'the same controls stay mounted across both rotations and the landscape action');
 assert.equal(controls.parentNode,hud);
 assert.equal(footer.parentNode,hud);
 const reportButton={closest:()=>reportButton};
@@ -127,9 +133,19 @@ guidance();
 measure();
 assert.equal(footer.parentNode,body);
 assert.equal(controls.parentNode,mapWrap,'planning recenter returns to the map');
+assert.equal(feedback.parentNode,mapWrap,'feedback returns to its original map location after navigation');
 console.log('PASS: route bar spacing in portrait, landscape and after a card resizes');
 const css=readFileSync('web/drive-ui.css','utf8');
 assert.match(css,/#driveHud\{display:contents\}/,'the HUD does not add a viewport hit surface');
 assert.doesNotMatch(css,/#driveHud:popover-open/);
 const page=readFileSync('web/index.html','utf8');
 assert.match(page,/id="driveHud"[\s\S]*src="nav-layout\.js"/,'the HUD exists when the layout script runs');
+
+const mobile=readFileSync('web/mobile.css','utf8');
+assert.match(page,/<div id="navFeedback"><button id="awakeWarning"[^>]+>[^<]+<\/button><div id="navigationProgress"[^>]+><\/div><\/div>/,'awake warning and spinner are ordered in the same stack');
+assert.match(mobile,/body\.guiding #navFeedback\{[^}]*display:flex;flex-direction:column;[^}]*gap:8px;[^}]*top:calc\(var\(--nav-turn-bottom,100px\) \+ 8px\)/,'portrait stack clears the actual navigation card');
+assert.match(mobile,/body\.guiding #navFeedback #navigationProgress\{[^}]*position:static;transform:none/,'progress flows beneath a visible warning without overlap');
+assert.match(mobile,/body\.guiding #navFeedback\{[^}]*left:var\(--nav-feedback-side-left,42vw\)/,'landscape feedback clears the left-side cards');
+assert.match(mobile,/#navigationProgress\[hidden\]\{display:none\}/,'hidden progress does not reserve space');
+assert.doesNotMatch(css,/#driveHud #awakeWarning[^}]*position:fixed/,'warning is not independently fixed behind the navigation card');
+console.log('PASS: wake warning and route-drawing status share a non-overlapping responsive stack');

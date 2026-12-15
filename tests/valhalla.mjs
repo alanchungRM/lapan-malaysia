@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import '../web/road-restrictions.js';
 import {readFile} from 'node:fs/promises';
 import {DatabaseSync} from 'node:sqlite';
 
@@ -52,6 +53,7 @@ let mode = 'alternates';
 const straight = [[101.45080,2.97450],[101.45080,2.97478],[101.45080,2.97510]];
 const detour = [straight[0],[101.45040,2.97475],straight[2]];
 const junctionAttempts = [];
+const baseObstacleCount = globalThis.LapanRoadRestrictions.list().length;
 globalThis.fetch = async (url, options) => {
   if(new URL(url).hostname==='api.tomtom.com'){
     const coords=[[101.45543,2.9756],[101.45546,2.97467],[101.455,2.97467]];
@@ -65,11 +67,11 @@ globalThis.fetch = async (url, options) => {
   assert.equal(url,'https://valhalla1.openstreetmap.de/route');
   assert.equal(options.method,'POST');
   assert.equal(options.redirect,'manual','Cloudflare-compatible without automatic redirects');
-  assert.equal(options.headers['X-Client-Id'],'lapan-malaysia-staging.alanchungcl.chatgpt.site');
+  assert.equal(options.headers['X-Client-Id'],'lapan-navigation');
   const {costing,costing_options,exclude_polygons} = JSON.parse(options.body);
   if (mode==='junction') {
     junctionAttempts.push(exclude_polygons.length);
-    return Response.json({trip:trip('car',false,exclude_polygons.length===1?straight:detour)});
+    return Response.json({trip:trip('car',false,exclude_polygons.length===baseObstacleCount?straight:detour)});
   }
   if (mode==='redirect') return Response.redirect('https://other.example/route',307);
   const avoidTolls=costing_options[costing].use_tolls===0;
@@ -130,7 +132,7 @@ try {
   mode = 'junction';
   const junction = await request('/api/route',{from:straight[0],to:straight[2],alternatives:false,purpose:'rerouting'});
   assert.equal(junction.status,200);
-  assert.deepEqual(junctionAttempts,[1,2]);
+  assert.deepEqual(junctionAttempts,[baseObstacleCount,baseObstacleCount+1]);
   assert.deepEqual((await junction.json()).routes[0].geometry.coordinates,detour);
 } finally {
   globalThis.fetch = originalFetch;

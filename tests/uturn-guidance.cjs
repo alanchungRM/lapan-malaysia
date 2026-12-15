@@ -58,6 +58,23 @@ const pulau = {legs:[{steps:[atPulau(approach),atPulau(wide)]}]};
     assert.deepEqual(compact(pulauTurn),{action:'U-turn',detail:'181 · Lebuhraya Pulau Indah'});
     assert.match(speech(pulauTurn),/^Make a U-turn/);
 
+    const crossover = atPulau(step([[0,0],[4,13],[28,30],[48,28]],'fork','right'));
+    const returnLane = atPulau(step([[48,28],[52,20],[52,-100]],'turn','slight left','Pulau Indah Expressway',''));
+    const exit = {...returnLane, name:'Jalan Pandamaran', ref:''};
+    const forwardLane = atPulau(step([[48,28],[52,50],[52,100]],'turn','slight left'));
+    const splitRoutes = [returnLane,exit,forwardLane].map(next=>({
+      provider:'Valhalla',legs:[{steps:[atPulau(approach),crossover,next]}],
+    }));
+    global.fetch = async () => Response.json({code:'Ok',source:'Valhalla',routes:splitRoutes});
+    const splitResult = await request(from,to,true,undefined,true,'rerouting');
+    const splitSteps = splitResult.routes[0].legs[0].steps;
+    assert.equal(compact(splitSteps[1]).action,'U-turn');
+    assert.equal(iconName(splitSteps[1]),'uturn');
+    assert.match(speech(splitSteps[1]),/^Make a U-turn/);
+    assert.deepEqual(splitSteps[1].geometry,crossover.geometry);
+    assert.deepEqual(splitSteps[2],returnLane);
+    for(const route of splitResult.routes.slice(1)) assert.deepEqual(route.legs[0].steps[1],crossover);
+
     global.fetch = async url => url === '/api/route'
       ? Response.json({ allowBasic: true }, { status: 503 })
       : Response.json({ code: 'Ok', routes: [routes[0]] });

@@ -46,3 +46,37 @@ assert.equal(entrance.maneuver.modifier,'right');
 const roundabout=guidanceStep('ROUNDABOUT_EXIT','At the roundabout take the third exit',{roundaboutExitNumber:3});
 assert.equal(roundabout.maneuver.type,'roundabout');
 assert.equal(roundabout.maneuver.exit,3);
+
+const throughPoints=[
+ point(101.45131,2.98504),point(101.45150,2.98481),point(101.45175,2.98451),
+ point(101.45194,2.98432),point(101.45224,2.98402),point(101.45247,2.98380),
+ point(101.45314,2.98311),point(101.45670,2.97932),point(101.45663,2.97921)
+];
+function interchangeRoute({coords=throughPoints,maneuver='KEEP_RIGHT',turnIndex=7,exitNumber}={}){
+ const step=(pointIndex,maneuver,routeOffsetInMeters,travelTimeInSeconds,details={})=>({
+  point:coords[pointIndex],pointIndex,maneuver,routeOffsetInMeters,travelTimeInSeconds,...details
+ });
+ return normalizeLiveRoute({
+  legs:[{points:coords}],summary:{lengthInMeters:1200,travelTimeInSeconds:120},
+  guidance:{instructions:[
+   step(0,'DEPART',0,0),
+   step(1,maneuver,32,4,{street:'Jalan Langat',roadNumbers:['5'],signpostText:'Banting',exitNumber}),
+   step(turnIndex,'TURN_RIGHT',1180,117,{street:'Jalan Johan Setia'}),
+   step(8,'ARRIVE',1200,120)
+  ]}
+ },'test');
+}
+const through=interchangeRoute();
+assert.deepEqual(through.legs[0].steps.map(s=>s.maneuver.type),['depart','turn','arrive']);
+assert.deepEqual(through.geometry.coordinates,throughPoints.map(({longitude,latitude})=>[longitude,latitude]));
+assert.equal(through.legs[0].steps[0].distance,1180);
+assert.equal(through.legs[0].steps[0].duration,117);
+assert.equal(through.legs[0].steps[1].name,'Jalan Johan Setia');
+assert.equal(interchangeRoute({turnIndex:3}).legs[0].steps[1].maneuver.type,'fork');
+assert.equal(interchangeRoute({maneuver:'TURN_RIGHT'}).legs[0].steps[1].maneuver.type,'turn');
+assert.equal(interchangeRoute({exitNumber:'502'}).legs[0].steps[1].maneuver.type,'fork');
+const rampPoints=throughPoints.map((p,i)=>i===3?point(101.45144,p.latitude):p);
+assert.equal(interchangeRoute({coords:rampPoints}).legs[0].steps[1].maneuver.type,'fork');
+const outsidePoints=throughPoints.map(p=>point(p.longitude+.01,p.latitude));
+assert.equal(interchangeRoute({coords:outsidePoints}).legs[0].steps[1].maneuver.type,'fork');
+console.log('PASS: suppress only the Pandamaran through-lane cue and preserve route timing, geometry and actual turns');

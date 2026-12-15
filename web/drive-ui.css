@@ -96,7 +96,8 @@ html body.guiding #driveShortcuts button[hidden]{visibility:hidden}
 html body.guiding.details-open #driveControls{visibility:hidden}
 #driveShortcuts #navMusic[hidden]{display:none}
 #navMusic[aria-pressed="true"] .music-off-mark{display:none}
-#navReport svg{color:#ffd27a}
+#navReport svg{color:#2a1d00}
+#navReport svg path:first-child{fill:#ffcc00}
 html body.guiding.drive-more #driveMore{right:calc(100% + 6px);bottom:0}
 @media (max-height:480px) and (orientation:landscape){
   html body.guiding #driveControls{
@@ -257,15 +258,26 @@ body.guiding #browseReports{display:none}
  html body.guiding:has(#continueRvTrip:not([hidden])) #navBar #continueRvLandscape{
   display:block;grid-column:1/-1;min-height:44px;margin-top:4px;white-space:normal;text-align:left;
  }
- html body.guiding #navWarnings{
-  position:fixed;top:calc(36px + env(safe-area-inset-top,0px));
-  left:calc(max(228px, min(36vw, 390px)) + env(safe-area-inset-left,0px) + 24px);
-  right:calc(env(safe-area-inset-right,0px) + 14px);
- }
  html body.guiding #navWarnings :is(#reportWarning,#cameraWarning,#hazardWarning,#limitWarning){
-  margin:0 0 4px!important;padding:6px 8px!important;font-size:clamp(11px,1.6vw,14px)!important;line-height:1.25;
+  margin:6px 0 0!important;padding:6px 8px!important;font-size:clamp(13px,1.6vw,16px)!important;line-height:1.25;
+  overflow-wrap:anywhere;
  }
- html body.guiding #navWarnings :is(#reportWarning,#cameraWarning,#hazardWarning,#limitWarning)::before{display:none}
+ html body.guiding #navWarnings :is(#cameraWarning,#hazardWarning,#limitWarning){
+  padding-left:35px!important;
+ }
+ html body.guiding #navWarnings :is(#cameraWarning,#hazardWarning,#limitWarning)::before{
+  width:20px;height:20px;
+ }
+}
+
+@media (orientation:landscape) and (max-height:360px){
+ html body.guiding #navpanel{
+  padding:7px 10px 8px!important;
+  width:clamp(260px,48vw,310px);
+ }
+ html body.guiding #navpanel #navThen:not([hidden]){
+  margin-top:4px;padding-top:4px;
+ }
 }
 
 html body.guiding :is(#navBar,#driveControls,#navpanel) button > svg{pointer-events:none}
@@ -277,8 +289,11 @@ html body.guiding :is(#navBar,#driveControls,#navpanel) button > svg{pointer-eve
 
 /* Organize the fixed controls without giving the HUD a full-screen hit surface. */
 #driveHud{display:contents}
-html body.guiding #driveHud #awakeWarning:not([hidden]){position:fixed}
 body.guiding.details-open #driveHud #navpanel{visibility:hidden}
+
+/* The arrival map is a backdrop. The fixed controls remain independently tappable. */
+body.guiding.nav-arrived :is(#map .leaflet-map-pane,#driveMap .maplibregl-canvas-container),
+body.guiding.nav-arrived :is(#map .leaflet-map-pane,#driveMap .maplibregl-canvas-container) *{pointer-events:none!important}
 
 html body.guiding #trafficOffer:not([hidden]){
  grid-column:1/-1;

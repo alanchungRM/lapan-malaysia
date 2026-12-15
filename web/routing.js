@@ -37,18 +37,21 @@ function reversesOnSameRoad(previous,step,next){
  const [lon,lat]=outgoing[0],scale=111320,lonScale=scale*Math.cos(lat*Math.PI/180);
  // At the mapped Pulau Indah crossover, the provider can start the maneuver
  // early and trace the wider connector between the two frontage lanes.
+ const route181=part=>roadRefs(part?.ref).includes('181')||
+  /^(lebuhraya pulau indah|pulau indah expressway)$/.test(roadName(part?.name));
  const pulauIndah=lon>=101.4196&&lon<=101.42002&&lat>=2.98338&&lat<=2.98381&&
-  [previous,step].every(part=>roadRefs(part.ref).includes('181')||
-    /^(lebuhraya pulau indah|pulau indah expressway)$/.test(roadName(part.name)));
+  route181(previous)&&route181(step);
  // Owner-confirmed northbound U-turn at the Delima / Bayu Impian 2 signal.
  const delima=lon>=101.45075&&lon<=101.45088&&lat>=2.97462&&lat<=2.97485;
  const matchesRoad=pulauIndah||sameRoad(previous,step);
  if(!delima&&!matchesRoad)return false;
+ // Valhalla can split the crossover and return lane into consecutive steps.
  const returnLane=next?.geometry?.coordinates;
- const split=delima&&next&&!next.exits&&['fork','turn','continue','merge'].includes(next.maneuver?.type)&&
+ const split=(delima||(pulauIndah&&route181(next)))&&next&&!next.exits&&
+  ['fork','turn','continue','merge'].includes(next.maneuver?.type)&&
   Array.isArray(returnLane)&&returnLane.length>1&&
   returnLane[0][0]===outgoing.at(-1)[0]&&returnLane[0][1]===outgoing.at(-1)[1];
- const maxSide=pulauIndah?55:48,maxStart=pulauIndah?85:60;
+ const maxSide=pulauIndah?55:48,maxStart=pulauIndah?105:60;
  const local=([x,y])=>[(x-lon)*lonScale,(y-lat)*scale];
  const approach=[];
  let length=0;
@@ -78,7 +81,7 @@ function reversesOnSameRoad(previous,step,next){
  }
  for(let start=0;start<=maxStart;start+=5){
   const a=pointAlong(path,start),b=pointAlong(path,start+25);
-  if(!a||!b||forward(a)>25||Math.abs(side(a))>maxSide)break;
+  if(!a||!b||forward(a)>(pulauIndah?45:25)||Math.abs(side(a))>maxSide)break;
   if(forward(b)-forward(a)<=-22&&Math.abs(side(b)-side(a))<=10&&Math.abs(side(b))<=maxSide){
    if(delimaApproach&&side(b)>=-28&&side(b)<=-5&&lat+a[1]/scale<2.97490&&lon+b[0]/lonScale>=101.45088)return true;
    if(matchesRoad)return true;
@@ -208,6 +211,49 @@ async function request(from,to,alternatives,signal,_allowBasic,purpose='planning
  if(!d.routes.length)throw Error('No basic route avoiding the reported restriction is available.');
  d.routes.forEach(markBasic);return remember(d);
 }
-function label(route){const provider=route?.provider;if(provider==='Valhalla')return 'Valhalla '+(route.vehicle==='motorcycle'?'motorcycle ':'')+'route · OpenStreetMap · no live traffic or closure checks';if(route?.vehicle==='motorcycle')return provider+' motorcycle route · '+(provider==='TomTom'?'beta · ':'')+'restrictions and dedicated lanes may be incomplete · obey road signs';if(route?.bayuCrossover)return 'TomTom route · Bayu Impian U-turn adjusted · estimated ETA';if(['TomTom','HERE'].includes(provider))return provider+' live route · closures checked at '+new Date(route.closureCheckedAt).toLocaleTimeString('en-MY',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kuala_Lumpur'})+' · reported closures only';return 'OSRM basic route · no live traffic · road closures NOT checked'}
-root.LapanRouting={request,label};if(typeof module==='object')module.exports={request,label};
+const alignmentReasons={
+ alternative:'alternative route','local-correction':'manual road correction','ineligible':'vehicle not supported','route-size':'route outside beta limits','shape-size':'too many geometry points','trace-size':'too many trace points','not-configured':'Valhalla not configured',busy:'Valhalla busy','rate-limited':'Valhalla rate limited',timeout:'Valhalla timed out',redirect:'Valhalla redirect','service-error':'Valhalla service error','trace-rejected':'Valhalla rejected trace','response-size':'response too large','invalid-trip':'invalid Valhalla trip',unverified:'ferry or toll check failed','length-difference':'route length differs','endpoint-offset':'route endpoints differ','path-divergence':'route path differs','local-restriction':'local road restriction','junction-budget':'junction check used alignment budget','protected-join':'corrected road join could not be validated',unavailable:'alignment unavailable'
+};
+function alignmentLabel(route){
+ if(['matched','partial'].includes(route?.geometryAlignment)){
+  if(root.LapanDrive?.displayGeometry&&root.LapanDrive.displayGeometry(route)===route.geometry)return 'TomTom full-precision map (not matched: invalid display geometry)';
+  if(route.geometryAlignment==='partial'){const coverage=Number.isFinite(route.alignmentCoverage)?' · '+route.alignmentCoverage+'%':'';return 'Valhalla-aligned sections (Beta'+coverage+' · '+(route.generalJunction?'verified road correction':'manual road correction')+' protected)'+(route.alignmentStartMatched===false?' · start not matched: '+(alignmentReasons[route.alignmentStartReason]||'alignment unavailable'):'');}
+  return 'Valhalla-aligned map (Beta)';
+ }
+ if(route?.geometryAlignment==='fallback')return 'TomTom full-precision map (not matched: '+(alignmentReasons[route.alignmentReason]||'alignment unavailable')+')';
+ return '';
+}
+function junctionLabel(route,details=false){
+ if(route?.generalJunction)return details?' · Verified slip-road correction (Beta; estimated ETA; slip-road traffic/closures not verified)':' · Verified slip-road correction (Beta)';
+ if(route?.junctionCheck&&route.junctionCheck!=='applied')return ' · Junction checked; original turn retained';
+ return '';
+}
+function stagingAlignment(route){
+ const banner=root.document?.querySelector?.('.staging-build');
+ if(!banner)return;
+ const original=banner.dataset?.originalStatus||banner.textContent;
+ if(banner.dataset&&!banner.dataset.originalStatus)banner.dataset.originalStatus=original;
+ const alignment=alignmentLabel(route);
+ const version=original.match(/STAGING · v[\d.]+/)?.[0]||'STAGING';
+ banner.textContent=alignment?version+' · '+(alignment.startsWith('Valhalla')?'TomTom · ':'')+alignment+(route?.kebunSlip?' · Jalan Kebun slip road adjusted':'')+junctionLabel(route):original;
+}
+// Render only actionable route limitations, never provider geometry diagnostics.
+function routeSafetyNote(route){
+ if(!route)return '';
+ if(route.vehicle==='truck')return 'Route preview only. Check posted restrictions.';
+ if(['OSRM','Valhalla'].includes(route.provider))return route.vehicle==='motorcycle'?'Road closures not checked. Motorcycle restrictions may be incomplete.':'Road closures not checked.';
+ if(route.kebunSlip||route.generalJunction)return 'Slip-road traffic and closures not verified.';
+ if(route.vehicle==='motorcycle')return 'Motorcycle restrictions may be incomplete. Obey road signs.';
+ return '';
+}
+function appendSafetyNote(card,route){
+ const warning=routeSafetyNote(route);
+ if(!warning||!card?.ownerDocument)return;
+ const note=card.ownerDocument.createElement('small');
+ note.className='route-safety-note';
+ note.textContent=warning;
+ card.append(note);
+}
+function label(route){const provider=route?.provider;const description=alignmentLabel(route),alignment=(description?' · '+description:'')+(route?.kebunSlip?' · Jalan Kebun slip road adjusted (estimated ETA; slip-road traffic/closures not verified)':'')+junctionLabel(route,true);if(provider==='Valhalla')return 'Valhalla '+(route.vehicle==='motorcycle'?'motorcycle ':'')+'route · OpenStreetMap · no live traffic or closure checks';if(route?.vehicle==='motorcycle')return provider+' motorcycle route · '+(provider==='TomTom'?'beta · ':'')+'restrictions and dedicated lanes may be incomplete · obey road signs'+alignment;if(route?.bayuCrossover)return 'TomTom route · Bayu Impian U-turn adjusted · estimated ETA'+alignment;if(['TomTom','HERE'].includes(provider))return provider+' live route · closures checked at '+new Date(route.closureCheckedAt).toLocaleTimeString('en-MY',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kuala_Lumpur'})+' · reported closures only'+alignment;return 'OSRM basic route · no live traffic · road closures NOT checked'}
+root.LapanRouting={request,label,stagingAlignment,alignmentLabel,routeSafetyNote,appendSafetyNote};if(typeof module==='object')module.exports={request,label,alignmentLabel,routeSafetyNote,appendSafetyNote};
 })(typeof window==='object'?window:globalThis);

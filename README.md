@@ -121,3 +121,9 @@ See [POI storage setup](docs/POI_STORAGE.md) to prepare an Overture snapshot, up
 ### Optional GTA Sunset music
 
 To enable background music in your build, put an M4A track you have permission to use at `web/sunset-music.m4a` and rebuild. The audio stays outside Git. With a track present, GTA Sunset shows the same music preference in Voice & sound and below Share while navigating.
+
+### TomTom + Valhalla route alignment (Beta)
+
+In v1.0.52, with `LAPAN_ENVIRONMENT=production` (or `staging`), the public web build defaults to hybrid alignment for eligible TomTom car routes. Set `TOMTOM_GEOMETRY_MODE=full` to use the full-precision TomTom geometry without matching, or `original` for the original precision. Use your own TomTom API credentials as server-only secrets and configure your own Valhalla endpoint using `VALHALLA_URL` if available. Never put credentials in the browser or repository. Set an appropriate `LAPAN_CLIENT_ID` for your self-hosted deployment.
+
+The hybrid mode may send planned route coordinates to Valhalla for validation and display alignment. TomTom continues to provide primary routing and live traffic estimates. Unvalidated matches, long/busy routes, motorcycle routes and alternative routes retain the original full-precision geometry. Junction corrections are guarded by route restrictions; actual road conditions, closures and slip-road availability can differ. No proprietary dashboard or database migration is needed to select this mode in the public build. Voice bundles remain subject to their existing availability and licensing.
