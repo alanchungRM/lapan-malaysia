@@ -30,3 +30,16 @@ assert.match(css,/html\[data-ui="2"\] #placeMatches button,\s*html\[data-ui="2"\
 assert.match(css,/#placeMatches button strong\{color:var\(--ink\)\}/);
 assert.match(css,/#placeMatches button small\{color:var\(--ink-2\)\}/);
 console.log('PASS: place popup cards, labels, addresses and close icon inherit day/night skin colours');
+
+// Navigation controls use the same theme tokens, with readable Classic fallbacks.
+const mobile=fs.readFileSync('web/mobile.css','utf8'),drive=fs.readFileSync('web/drive-ui.css','utf8');
+assert.match(mobile,/body\.guiding\.details-open \.close-details\{[^}]*background:var\(--surface,#172232\);color:var\(--brand,#9beabd\);[^}]*border-bottom:1px solid var\(--line,#425469\)/);
+assert.match(drive,/#closeRouteChooser\{[^}]*width:44px;height:44px;min-height:44px;[^}]*background:var\(--surface-2,#304657\);color:var\(--ink\)/);
+assert.match(drive,/#chooseRouteDialog \.route-chooser-header\{[^}]*position:sticky;top:0;[^}]*background:var\(--surface,#172232\)/);
+const sunsetBlock=css.match(/html\[data-ui="2"\]\[data-skin="sunset"\]\{([^}]+)\}/)[1];
+const sunset={...night,...Object.fromEntries([...sunsetBlock.matchAll(/--([\w-]+):(#[0-9A-Fa-f]{6})/g)].map(m=>[m[1],m[2]]))};
+for(const [name,t] of [['Adaptive day',day],['Adaptive night',night],['GTA Sunset',sunset],['Classic',{ink:'#f4f7fa',brand:'#9beabd',surface:'#172232','surface-2':'#304657'}]]){
+ assert.ok(ratio(t.brand,t.surface)>=4.5,name+' Back to map text contrast');
+ assert.ok(ratio(t.ink,t['surface-2'])>=4.5,name+' route chooser close icon contrast');
+}
+console.log('PASS: Back to map and close-route controls use readable Classic, Adaptive day/night and GTA Sunset palettes');

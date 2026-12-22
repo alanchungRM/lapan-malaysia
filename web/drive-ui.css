@@ -327,3 +327,52 @@ html body.guiding #trafficOffer #keepTrafficRoute{border-color:var(--brand,var(-
   left:calc(max(clamp(228px,36vw,390px),clamp(260px,48vw,310px)) + env(safe-area-inset-left,0px) + 22px);
  }
 }
+
+/* A single bounded warning lane inside the turn card. Its height follows the
+   measured arrival card, so even a long alert cannot cover the ETA or controls. */
+html body.guiding #navpanel{
+ max-height:var(--nav-card-max,calc(100dvh - var(--nav-footer-height,160px) - 32px - var(--nav-build-height,0px)))!important;
+ overflow:hidden!important;display:flex;flex-direction:column;
+}
+html body.guiding #navpanel.hidden{display:none!important}
+html body.guiding #navpanel > :not(#navWarnings){flex-shrink:0}
+html body.guiding #navWarnings{min-height:0;flex:0 1 auto;overflow:auto;overscroll-behavior:contain;pointer-events:auto}
+html body.guiding #navWarnings:has(#hazardWarning:not(.hidden):not([hidden])) :is(#cameraWarning,#reportWarning,#limitWarning),
+html body.guiding #navWarnings:has(#cameraWarning:not(.hidden):not([hidden])) :is(#reportWarning,#limitWarning),
+html body.guiding #navWarnings:has(#reportWarning:not(.hidden):not([hidden])) #limitWarning{display:none!important}
+html body.guiding #navpanel[data-compact] #navThen{font-size:12px!important;margin-top:3px;padding-top:3px}
+html body.guiding #navpanel[data-compact] #navThen .nav-then-maneuver{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+html body.guiding #navpanel[data-compact] #nextturn{display:-webkit-box!important;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden!important}
+html body.guiding #navpanel[data-compact] #nextturn .turn-dist{font-size:28px}
+html body.guiding #navpanel[data-compact] #nextturn .turn-action{font-size:18px}
+html body.guiding #navpanel[data-compact] #navWarnings :is(#cameraWarning,#hazardWarning,#reportWarning,#limitWarning){font-size:13px!important;margin-top:4px!important;padding-top:5px!important;padding-bottom:5px!important}
+#routeMemoryControl{margin:12px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2,#e7f0ed)}
+#routeMemoryControl label,#learningControl label{display:flex;align-items:center;gap:9px;font-weight:700;min-height:40px}
+#routeMemoryControl input,#learningControl input{width:20px;height:20px;accent-color:var(--brand,#167653)}
+#routeMemoryControl p,#learningControl p{font-size:13px;margin:0 0 4px;line-height:1.4}
+#routeMemoryResult{margin:6px 0 0;font-size:13px;font-weight:700}
+html body.guiding #navBar #navRoutes{grid-column:1/-1;grid-row:2;min-height:36px;margin-top:5px;font-size:14px;border-radius:10px;color:var(--ink);background:var(--surface-2,#223344);white-space:normal}
+html body.guiding.nav-arrived #navBar #navRoutes{display:none!important}
+html body.guiding #navBar #navRoutes:disabled{opacity:.65}
+.journey-dialog{width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:18px;color:var(--ink);background:var(--surface,#f5f8f4);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 40px #0005}
+.journey-dialog::backdrop{background:#08131ab0}
+.journey-dialog h2{font-size:21px;margin:0 0 12px}
+.journey-dialog p{line-height:1.4}
+#resumeJourneyDestination{font-size:18px;font-weight:700;overflow-wrap:anywhere}
+.journey-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.journey-actions button{flex:1;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--surface-2,#e7f0ed);font-weight:700}
+.journey-actions button.primary{color:#fff;background:#13704f}
+#freshRoutes{display:grid;gap:8px}
+.fresh-route-choice{display:grid;gap:4px;text-align:left;min-height:58px;padding:10px 12px;background:var(--surface-2,#e7f0ed);color:var(--ink);border:1px solid var(--line);border-radius:12px}
+.fresh-route-choice strong{font-size:17px}.fresh-route-choice span{font-size:15px}.fresh-route-choice small{font-size:12px}
+#learningControl{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
+/* Keep dismissal visible even when the choices scroll; follow every active skin. */
+#chooseRouteDialog{background:var(--surface,#172232)}
+#chooseRouteDialog .route-chooser-header{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:1;background:var(--surface,#172232);padding-bottom:6px}
+#chooseRouteDialog .route-chooser-header h2{margin:0;min-width:0}
+#closeRouteChooser{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:0;border:1px solid var(--control-border,var(--line));border-radius:50%;background:var(--surface-2,#304657);color:var(--ink);font-size:28px;line-height:1}
+#chooseRouteDialog :is(.journey-actions button,.fresh-route-choice){background:var(--surface-2,#304657)}
+
+
+/* On short screens, prioritize actual driving warnings over optional traffic suggestions. */
+@media(max-height:540px){html body.guiding:has(#navWarnings :is(#hazardWarning,#cameraWarning,#reportWarning,#limitWarning):not(.hidden):not([hidden])) #trafficOffer{display:none!important}}

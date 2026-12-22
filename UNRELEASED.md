@@ -55,3 +55,11 @@ Owner approved the road-report countdown, themed place picker, clear starting po
 - Wrong-direction reports can include a reason and the turn, road or exit the driver expected.
 
 - Restore standard driving route line width in 2D and 3D, including traffic overlays.
+
+- Web: offer explicit journey recovery after interruption (browser-local destination and preferences, 12-hour expiry, confirm and calculate a current route using fresh GPS). Support fresh alternatives during guidance with keep-current, refresh and a theme-aware sticky close control that cancels pending requests without ending navigation.
+
+- Web: opt-in Remember this route saves only eligible completed single-leg journeys on the device (coarse GPS corridor, up to 12 preferences for 90 days); match against fresh TomTom/HERE routes and never silently select or force an old route. Saved preferences can be cleared.
+
+- Web: keep navigation instructions and arrival panels separate on compact screens; display one priority warning at a time. Make Back to map follow Classic, Adaptive (day/night) and GTA Sunset.
+
+- Shopping Quick Stops remain route-only in production: no Explore this mall, external mall website or official directory actions.

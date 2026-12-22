@@ -37,6 +37,11 @@
   if(build)setSize('--nav-build-height',build.getBoundingClientRect().height);
   const f=footer.getBoundingClientRect(),t=turn.getBoundingClientRect(),r=rail.getBoundingClientRect();
   if(f.height>0)setSize('--nav-footer-height',f.height);
+  if(t.height>0&&f.height>0&&Number.isFinite(f.top)&&document.body.classList.contains('guiding')){
+   const free=Math.max(0,f.top-(Number.isFinite(t.top)?t.top:t.bottom-t.height)-10);
+   setSize('--nav-card-max',free);
+   turn.toggleAttribute?.('data-compact',free<190);
+  }
   if(t.height>0){
    setSize('--nav-turn-bottom',t.bottom);
    // Landscape uses the space beside the left-side instruction/arrival cards.

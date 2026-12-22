@@ -28,7 +28,7 @@ body.guiding .recenter{bottom:calc(100px + env(safe-area-inset-bottom));right:14
 body.guiding .leaflet-control-attribution{margin-bottom:calc(86px + env(safe-area-inset-bottom));max-width:100%;font-size:8px!important}
 body.guiding.details-open aside{display:block;position:fixed;left:0;right:0;bottom:0;max-height:56dvh;overflow-y:auto;overscroll-behavior:contain;z-index:900;margin:0;padding:0 16px calc(94px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;box-shadow:0 -8px 25px #0006}
 body.guiding.details-open aside::before{display:none}
-body.guiding.details-open .close-details{display:block;position:sticky;top:0;z-index:2;width:100%;background:#172232;text-align:left;min-height:48px;border-bottom:1px solid #425469;font-size:14px}
+body.guiding.details-open .close-details{display:block;position:sticky;top:0;z-index:2;width:100%;background:var(--surface,#172232);color:var(--brand,#9beabd);text-align:left;min-height:48px;border-bottom:1px solid var(--line,#425469);font-size:14px}
 body.guiding.details-open aside .search-panel,body.guiding.details-open aside .foot{display:none}
 body.guiding.details-open .steps{margin-top:12px}
 @media(min-width:761px){body.guiding.details-open aside{left:12px;right:auto;width:390px;bottom:88px;max-height:65dvh;padding-bottom:20px}body.guiding #navBar{right:auto;width:560px}}
