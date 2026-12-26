@@ -2,6 +2,49 @@
 
 Public feature updates and fixes. Dates use Malaysia time.
 
+## [1.0.54] — 2026-12-25
+
+Expanded Malaysia POI and Quick Stops coverage
+
+### Improved
+
+- Expanded nationwide place search to 988,099 searchable records, adding 14,733 places from the refreshed OpenStreetMap extract.
+- Updated Muslim prayer-place coverage to 6,902 mosques and surau across Malaysia.
+- Expanded Quick Stops coverage for petrol stations, EV charging, food, groceries, shopping centres, parking, pharmacies, medical facilities, accommodation, parks, emergency services and highway rest areas.
+- Retained existing reviewed local places, name corrections and previously licensed directory records.
+- Moved landscape driving warnings to a separate upper-right panel that wraps long messages, prioritises alerts and supports manual dismissal without changing portrait guidance.
+
+> OpenStreetMap data through 22 December 2026. Mapped listings may be incomplete or outdated; confirm accessibility, opening hours, charging availability and the actual entrance before travelling.
+
+[GitHub history](https://github.com/alanchungRM/lapan-malaysia/commits/main/)
+
+## [1.0.53] — 2026-12-22
+
+Smarter route learning and improved navigation
+
+### Added
+
+- Continue an interrupted journey to your previous destination. Confirm before navigation resumes with a new route from your current GPS location.
+- Open Routes during navigation to choose a fresh alternative, refresh available options or keep your current route.
+- Opt in to Remember this route to learn the route you actually drive and suggest a matching fresh route on future journeys.
+
+### Improved
+
+- The route chooser now has a prominent, theme-matched close button that stays visible while you scroll and dismisses the options without ending navigation.
+- Added reviewed local place coverage and alternative name matching to place search.
+- Refreshed mapped road data on 23 December 2026: 19,687 traffic-light locations, 25,515 speed-limit road sections and 26,323 permanent road hazards, using the latest OpenStreetMap regional extract. Existing reviewed local corrections are preserved.
+
+### Fixed
+
+- Improved spacing between the turn and arrival cards on compact screens and prioritised warnings to reduce overlap.
+- The Back to map control now matches Classic, Adaptive day and night, and GTA Sunset.
+
+> Journey recovery is stored in this browser for up to 12 hours and requires a fresh GPS fix. Route learning is optional, stays on this device, and saves only eligible completed single-leg journeys (up to 12 preferences for 90 days). It never automatically selects a remembered route; you can clear saved routes in More options.
+>
+> Alternative and remembered-route suggestions depend on fresh routing options, GPS and connectivity. Remembered-route matching is available for eligible live TomTom/HERE options.
+
+[GitHub history](https://github.com/alanchungRM/lapan-malaysia/commits/main/)
+
 ## [1.0.52] — 2026-12-15
 
 Better route alignment and clearer navigation

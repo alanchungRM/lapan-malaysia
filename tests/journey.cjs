@@ -46,7 +46,7 @@ assert.match(html,/id="navRoutes"/);
 assert.match(html,/id="closeRouteChooser" type="button" aria-label="Close"/);
 assert.match(css,/max-height:var\(--nav-card-max/);
 assert.match(layout,/f.top-\(Number.isFinite\(t.top\)/);
-assert.match(css,/#navWarnings:has\(#hazardWarning:not\(\.hidden\):not\(\[hidden\]\)\)/);
+assert.match(css,/#navWarnings:has\(#hazardWarning:not\(\.hidden\):not\(\[hidden\]\):not\(\[data-warning-dismissed\]\)\)/);
 console.log('PASS: destination-only checkpoint, expiry and explicit cancel; completed opt-in GPS memory, fresh live-provider gate, future route matching, delete, distinct alternatives, integration and adaptive warning lane');
 
 // Run the real browser controller against a minimal DOM/GPS/provider harness.

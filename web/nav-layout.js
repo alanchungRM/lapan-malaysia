@@ -4,6 +4,38 @@
  const controls=document.getElementById('driveControls');
  const hud=document.getElementById('driveHud');
  const build=document.querySelector?.('.staging-build');
+ const warnings=document.getElementById('navWarnings'),dismiss=document.getElementById('dismissDriveWarning');
+ const warningHome=warnings?.parentNode,warningNext=warnings?.nextSibling;
+ const reportAsk=document.getElementById('reportAsk');
+ const warningRows=['hazardWarning','cameraWarning','reportWarning','limitWarning'].map(id=>document.getElementById(id)).filter(Boolean);
+ const webDisplay=!/LapanMy-Android(?:Auto)?\//.test(window.navigator?.userAgent||'');
+ const dismissed=new Map();
+ // Distance/age/speed updates describe the same ongoing alert, not a new one.
+ const warningKey=node=>node.textContent.trim().replace(/\s*·\s*(?:just now|sebentar tadi|\d+\s*(?:min|h|jam|minit)\s*(?:ago|lalu))$/i,'').replace(/\d+(?:[.,]\d+)?\s*(?:km\/h|km|m|metres?|meters?|minutes?|mins?|hours?|h|saat|min|s)\b/gi,'#');
+ const available=node=>!node.hidden&&!node.classList.contains('hidden')&&!!node.textContent.trim();
+ function refreshWarnings(){
+  if(!warnings||!webDisplay)return;
+  const guiding=document.body.classList.contains('guiding');
+  const detached=guiding&&landscape.matches;
+  if(!guiding)dismissed.clear();
+  for(const node of warningRows){
+   if(!available(node)||dismissed.get(node)!==warningKey(node))dismissed.delete(node);
+   node.toggleAttribute('data-warning-dismissed',detached&&dismissed.has(node));
+  }
+  const parent=detached?hud:warningHome;
+  if(warnings.parentNode!==parent)parent.insertBefore(warnings,!detached&&warningNext?.parentNode===parent?warningNext:null);
+  warnings.toggleAttribute('data-landscape-warning',detached);
+  warnings.toggleAttribute('data-warning-visible',detached&&warningRows.some(node=>available(node)&&!dismissed.has(node)));
+  if(dismiss)dismiss.hidden=!detached||!warnings.hasAttribute('data-warning-visible');
+ }
+ if(warnings&&webDisplay){
+  dismiss?.addEventListener('click',()=>{
+   const node=warningRows.find(node=>available(node)&&!dismissed.has(node));
+   if(node){dismissed.set(node,warningKey(node));refreshWarnings();schedule()}
+  });
+  const warningObserver=new MutationObserver(()=>{refreshWarnings();schedule()});
+  for(const node of warningRows)warningObserver.observe(node,{attributes:true,attributeFilter:['class','hidden'],childList:true,characterData:true,subtree:true});
+ }
  const actions=['reportAsk','navFeedback'].map(id=>document.getElementById(id));
  const overlays=[controls,turn,footer,rail,...actions].filter(Boolean).map(node=>({node,home:node.parentNode,next:node.nextSibling}));
  const tray=document.getElementById('driveMore');
@@ -34,6 +66,7 @@
 
  function measure(){
   queued=false;
+  refreshWarnings();
   if(build)setSize('--nav-build-height',build.getBoundingClientRect().height);
   const f=footer.getBoundingClientRect(),t=turn.getBoundingClientRect(),r=rail.getBoundingClientRect();
   if(f.height>0)setSize('--nav-footer-height',f.height);
@@ -48,11 +81,26 @@
    setSize('--nav-feedback-top',Math.max(0,t.bottom-t.height));
    setSize('--nav-feedback-side-left',Math.max(t.right,f.right)+12);
   }
+  // Measure before placing the warning, reserve the bottom controls and any
+  // confirmation prompt, and keep the attribution and route rail separate.
+  if(warnings?.hasAttribute('data-landscape-warning')){
+   const c=controls.getBoundingClientRect(),a=reportAsk?.getBoundingClientRect();
+   const trayBox=tray?.getBoundingClientRect();
+   const boundary=Math.min(root.clientHeight-12,c.height&&c.top>40?c.top-8:root.clientHeight-12,
+    a?.height&&a.top>40?a.top-8:root.clientHeight-12,
+    trayBox?.height&&trayBox.top>40?trayBox.top-8:root.clientHeight-12);
+   setSize('--landscape-warning-left',Math.max(t.right,f.right)+10);
+   // A short viewport can scroll exceptionally long text, rather than clip it.
+   setSize('--landscape-warning-max',Math.max(58,boundary-Math.max(36,t.top||0)-4));
+   const w=warnings.getBoundingClientRect();
+   setSize('--landscape-warning-bottom',w.height?w.bottom+8:0);
+  }else setSize('--landscape-warning-bottom',0);
   if(!r.width)return;
   const intersectsX=card=>card.width>0&&card.left<r.right+12&&card.right>r.left-12;
   const touchesTurn=intersectsX(t),touchesTrip=intersectsX(f);
   const height=root.clientHeight;
-  const top=touchesTurn?Math.max(0,t.bottom+20):0;
+  const warningBox=warnings?.hasAttribute('data-landscape-warning')?warnings.getBoundingClientRect():null;
+  const top=Math.max(touchesTurn?Math.max(0,t.bottom+20):0,warningBox?.height&&intersectsX(warningBox)?warningBox.bottom+12:0);
   const bottom=touchesTrip?Math.max(0,height-f.top+20):0;
   setSize('--rail-card-top',top);
   setSize('--rail-card-bottom',bottom);
@@ -69,10 +117,10 @@
 
  if('ResizeObserver'in window){
   const observer=new ResizeObserver(schedule);
-  for(const node of [footer,turn,distance,build].filter(Boolean))observer.observe(node);
+  for(const node of [footer,turn,distance,build,warnings,controls,reportAsk,tray].filter(Boolean))observer.observe(node);
  }else{
   const observer=new MutationObserver(schedule);
-  for(const node of [footer,turn,distance,build].filter(Boolean))observer.observe(node,{childList:true,subtree:true,characterData:true});
+  for(const node of [footer,turn,distance,build,warnings,controls,reportAsk,tray].filter(Boolean))observer.observe(node,{childList:true,subtree:true,characterData:true});
  }
  function settle(){
   schedule();

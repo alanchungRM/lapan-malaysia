@@ -337,9 +337,9 @@ html body.guiding #navpanel{
 html body.guiding #navpanel.hidden{display:none!important}
 html body.guiding #navpanel > :not(#navWarnings){flex-shrink:0}
 html body.guiding #navWarnings{min-height:0;flex:0 1 auto;overflow:auto;overscroll-behavior:contain;pointer-events:auto}
-html body.guiding #navWarnings:has(#hazardWarning:not(.hidden):not([hidden])) :is(#cameraWarning,#reportWarning,#limitWarning),
-html body.guiding #navWarnings:has(#cameraWarning:not(.hidden):not([hidden])) :is(#reportWarning,#limitWarning),
-html body.guiding #navWarnings:has(#reportWarning:not(.hidden):not([hidden])) #limitWarning{display:none!important}
+html body.guiding #navWarnings:has(#hazardWarning:not(.hidden):not([hidden]):not([data-warning-dismissed])) :is(#cameraWarning,#reportWarning,#limitWarning),
+html body.guiding #navWarnings:has(#cameraWarning:not(.hidden):not([hidden]):not([data-warning-dismissed])) :is(#reportWarning,#limitWarning),
+html body.guiding #navWarnings:has(#reportWarning:not(.hidden):not([hidden]):not([data-warning-dismissed])) #limitWarning{display:none!important}
 html body.guiding #navpanel[data-compact] #navThen{font-size:12px!important;margin-top:3px;padding-top:3px}
 html body.guiding #navpanel[data-compact] #navThen .nav-then-maneuver{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 html body.guiding #navpanel[data-compact] #nextturn{display:-webkit-box!important;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden!important}
@@ -376,3 +376,55 @@ html body.guiding #navBar #navRoutes:disabled{opacity:.65}
 
 /* On short screens, prioritize actual driving warnings over optional traffic suggestions. */
 @media(max-height:540px){html body.guiding:has(#navWarnings :is(#hazardWarning,#cameraWarning,#reportWarning,#limitWarning):not(.hidden):not([hidden])) #trafficOffer{display:none!important}}
+
+
+/* Landscape web guidance: a separate upper-right warning lane, not a child of
+   the height-limited turn card. Native mobile/Android Auto retains its layout. */
+#dismissDriveWarning[hidden]{display:none!important}
+@media (orientation:landscape){
+ html body.guiding #navWarnings[data-landscape-warning]{
+  position:fixed;z-index:875;top:calc(max(36px,var(--nav-build-height,0px) + 6px) + env(safe-area-inset-top,0px));
+  right:calc(env(safe-area-inset-right,0px) + 12px);
+  width:min(340px,max(0px,calc(100vw - var(--landscape-warning-left,55vw) - env(safe-area-inset-right,0px) - 12px)));
+  max-height:var(--landscape-warning-max,35dvh);overflow:auto;overscroll-behavior:contain;
+  box-sizing:border-box;background:var(--warn-sign);color:var(--on-warn-sign);
+  border-radius:14px;box-shadow:0 4px 14px #0004;pointer-events:auto;
+ }
+ html body.guiding #navWarnings[data-landscape-warning]:not([data-warning-visible]),
+ html body.guiding.details-open #navWarnings[data-landscape-warning],
+ html body.guiding #navWarnings[data-landscape-warning] [data-warning-dismissed]{display:none!important}
+ html body.guiding #navWarnings[data-landscape-warning] :is(#reportWarning,#cameraWarning,#hazardWarning,#limitWarning){
+  background:var(--warn-sign)!important;color:var(--on-warn-sign)!important;
+  margin:0!important;border:0!important;padding:10px 48px 10px 35px!important;
+  min-height:50px;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;
+  font-size:clamp(14px,1.8vw,17px)!important;line-height:1.35!important;
+  font-weight:750;max-height:none!important;overflow:visible!important;
+  text-overflow:clip;-webkit-line-clamp:unset;
+ }
+ html body.guiding #navWarnings[data-landscape-warning] :is(#reportWarning,#cameraWarning,#hazardWarning,#limitWarning)::before{
+  content:"";position:absolute;left:9px;top:13px;width:20px;height:20px;transform:none;background:currentColor;
+  -webkit-mask:var(--i-warn) center/contain no-repeat;mask:var(--i-warn) center/contain no-repeat;
+ }
+ html body.guiding #navWarnings[data-landscape-warning] #reportWarning{position:relative}
+ #navWarnings[data-landscape-warning] #dismissDriveWarning:not([hidden]){
+  position:absolute;right:2px;top:2px;width:44px;height:44px;min-width:44px;min-height:44px;
+  padding:0;border:0;border-radius:10px;background:transparent;color:var(--on-warn-sign);
+  font-size:26px;font-weight:700;line-height:1;touch-action:manipulation;
+ }
+ #navWarnings[data-landscape-warning] #dismissDriveWarning:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+ html body.guiding:has(#navWarnings[data-landscape-warning][data-warning-visible]) #trafficOffer{display:none!important}
+ html body.guiding:has(#navWarnings[data-landscape-warning][data-warning-visible]) #navFeedback{
+  top:max(var(--nav-feedback-top,48px),var(--landscape-warning-bottom,0px));
+ }
+ html body.guiding:has(#navWarnings[data-landscape-warning][data-warning-visible]) #driveMap .maplibregl-ctrl-bottom-right{
+  top:max(calc(12px + env(safe-area-inset-top)),var(--landscape-warning-bottom,0px));
+ }
+}
+@media (orientation:landscape) and (max-width:600px){
+ html body.guiding:has(#navWarnings[data-landscape-warning][data-warning-visible]) :is(#navpanel,#navBar){
+  width:clamp(176px,42vw,252px);
+ }
+ html body.guiding #navWarnings[data-landscape-warning] :is(#reportWarning,#cameraWarning,#hazardWarning,#limitWarning){
+  padding:10px 44px 10px 30px!important;
+ }
+}

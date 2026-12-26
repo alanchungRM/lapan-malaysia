@@ -599,6 +599,7 @@ window.LapanI18n.add({
   "ANONYMOUS": "ANONIM",
   "Report on the road": "Lapor di jalan raya",
   "Close report": "Tutup laporan",
+  "Dismiss warning": "Tutup amaran",
   "Crash": "Kemalangan",
   "Stopped vehicle": "Kenderaan berhenti",
   "Object on road": "Objek di jalan",

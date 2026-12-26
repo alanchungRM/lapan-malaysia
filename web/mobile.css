@@ -244,7 +244,7 @@ body.guiding:not(.drive-more) #driveMore,body:not(.guiding) #driveMore{display:n
 body.guiding.drive-more #driveMore{display:grid!important;grid-template-columns:repeat(3,48px);gap:8px;position:absolute;right:calc(100% + 6px);bottom:0;padding:10px;border-radius:18px;background:#142330f5;border:1px solid #536577;box-shadow:0 6px 20px #0006;z-index:830}
 #driveMore>*{display:flex!important;align-items:center;justify-content:center;box-sizing:border-box;width:48px;height:48px;min-width:48px;min-height:48px;margin:0;padding:0;font-size:15px;font-weight:800;text-decoration:none;cursor:pointer}
 
-#cameraWarning:not(.hidden)~#limitWarning{display:none}
+#cameraWarning:not(.hidden):not([data-warning-dismissed])~#limitWarning{display:none}
 
 /* Stack screen-awake and drawing feedback below the actual turn card.
    The wrapper passes all map gestures through, except on the retry button. */
@@ -277,7 +277,7 @@ body.guiding.details-open #navFeedback{display:none}
 #routes .route .toll-badge{white-space:normal}
 
 #hazardWarning{background:#fff2cc;color:#493100;border:2px solid #d4941c;border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px;line-height:1.4}
-#hazardWarning:not(.hidden)~#limitWarning{display:none}
+#hazardWarning:not(.hidden):not([data-warning-dismissed])~#limitWarning{display:none}
 
 /* Home and Work shortcuts */
 .saved-places{display:flex;gap:8px;margin:4px 0 12px}.saved-slot{flex:1;min-width:0;display:flex;gap:4px}
@@ -322,7 +322,7 @@ body.guiding .maplibregl-marker.saved-destination-pin{pointer-events:none}
 
 /* Community reports */
 #reportWarning{background:#fff2cc;color:#493100;border:2px solid #d4941c;border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px;line-height:1.4}
-#cameraWarning:not(.hidden)~#reportWarning{display:none}
+#cameraWarning:not(.hidden):not([data-warning-dismissed])~#reportWarning{display:none}
 #reportAsk{
  position:fixed;z-index:990;left:12px;right:76px;max-width:560px;
  bottom:calc(var(--nav-footer-height,110px) + 16px + env(safe-area-inset-bottom));
