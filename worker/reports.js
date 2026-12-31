@@ -69,7 +69,7 @@ export async function communityReports(request,env){
   if(url.pathname==='/api/reports/direction')return await receiveDirectionReport(request,db,now,json);
   if(url.pathname==='/api/reports/cleanup'){
    if(request.method!=='GET')return json({error:'Method not allowed'},405);
-   await sweepCommunityReports(env,now,true);
+   await sweepCommunityReports(env,now,env.SECURITY_GUARD_ENABLED!=='true');
    return json({ok:true});
   }
   if(request.method==='GET'&&url.pathname==='/api/reports'&&url.searchParams.get('scope')==='all'){
@@ -151,3 +151,4 @@ export async function communityReports(request,env){
   return json({error:'Reports are busy right now. Please try again later.'},503);
  }catch{return json({error:'Community reports are temporarily unavailable.'},503)}
 }
+

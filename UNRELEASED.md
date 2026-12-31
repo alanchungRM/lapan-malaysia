@@ -63,3 +63,6 @@ Owner approved the road-report countdown, themed place picker, clear starting po
 - Web: keep navigation instructions and arrival panels separate on compact screens; display one priority warning at a time. Make Back to map follow Classic, Adaptive (day/night) and GTA Sunset.
 
 - Shopping Quick Stops remain route-only in production: no Explore this mall, external mall website or official directory actions.
+
+- Automatically reconnect GPS during navigation or rerouting without losing the destination, and resume from a fresh location.
+- Add optional persistent limits and validation for public API requests and community reports, including safe routing fallback.
