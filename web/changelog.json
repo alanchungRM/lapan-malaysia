@@ -1,5 +1,31 @@
 [
   {
+    "version": "1.0.55",
+    "date": "2026-12-31",
+    "title": "More reliable navigation and enhanced security",
+    "changes": {
+      "Added": [
+        "Added verified local points of interest, including sports and pickleball venues."
+      ],
+      "Improved": [
+        "Automatically reconnect GPS after a temporary signal loss without restarting navigation or losing the destination.",
+        "Resume guidance automatically and recalculate from a reliable current location when needed.",
+        "Strengthened application security and protection against excessive API requests.",
+        "Improved safeguards against abuse of community road reports and confirmations.",
+        "Improved alternative route availability near affected road dividers.",
+        "Refined the driving route line and navigation turn-arrow appearance in 2D and 3D."
+      ],
+      "Fixed": [
+        "Corrected reported road restrictions, junction movements, and turning directions.",
+        "Corrected reported traffic-light locations, including removing incorrectly mapped signals."
+      ]
+    },
+    "notes": [
+      "GPS recovery depends on device location services and signal availability. Always follow road signs and actual road conditions."
+    ],
+    "commits": []
+  },
+  {
     "version": "1.0.54",
     "date": "2026-12-25",
     "title": "Expanded Malaysia POI and Quick Stops coverage",

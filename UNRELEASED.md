@@ -41,16 +41,12 @@ The following items are recorded in GitHub CHANGELOG.md under v1.0.38, but are n
 
 Owner approved the road-report countdown, themed place picker, clear starting point, speedometer spacing and default English voice notes. Omit routing fixes and search-indexing maintenance from the next public release announcement. Nationwide POI search and external storage are now promoted to production; actual deployment-specific configuration remains private. Do not increase the visible version or publish new release entries until authorized.
 
-- Recover additional TomTom options near reported road dividers when the primary search returns a single route. The additional candidates pass the same local restriction and closure checks.
-- Keep primary TomTom route searches available when only an optional alternative request is rate-limited.
-- Retry eligible TomTom searches near a divider before falling back when the initial search finds no usable route.
 
 - Add opt-in RV campsite search and Quick Stops for Car mode. Show nearby campsites from the current GPS fix and allow saving their details to the device for offline access.
 - Make Quick Stops collapsible and match its chevron to the active theme.
 - Keep navigation controls responsive after rotation, keep the Then preview visible in landscape, and align the navigation pointer to the projected route.
 - Switch spoken directions when the app language changes during active navigation.
 
-- Update the Persiaran Delima / Persiaran Bayu Impian 2 junction for the new traffic signal and northbound turn-only restriction.
 
 - Wrong-direction reports can include a reason and the turn, road or exit the driver expected.
 
@@ -63,6 +59,3 @@ Owner approved the road-report countdown, themed place picker, clear starting po
 - Web: keep navigation instructions and arrival panels separate on compact screens; display one priority warning at a time. Make Back to map follow Classic, Adaptive (day/night) and GTA Sunset.
 
 - Shopping Quick Stops remain route-only in production: no Explore this mall, external mall website or official directory actions.
-
-- Automatically reconnect GPS during navigation or rerouting without losing the destination, and resume from a fresh location.
-- Add optional persistent limits and validation for public API requests and community reports, including safe routing fallback.

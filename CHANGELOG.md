@@ -2,6 +2,32 @@
 
 Public feature updates and fixes. Dates use Malaysia time.
 
+## [1.0.55] — 2026-12-31
+
+More reliable navigation and enhanced security
+
+### Added
+
+- Added verified local points of interest, including sports and pickleball venues.
+
+### Improved
+
+- Automatically reconnect GPS after a temporary signal loss without restarting navigation or losing the destination.
+- Resume guidance automatically and recalculate from a reliable current location when needed.
+- Strengthened application security and protection against excessive API requests.
+- Improved safeguards against abuse of community road reports and confirmations.
+- Improved alternative route availability near affected road dividers.
+- Refined the driving route line and navigation turn-arrow appearance in 2D and 3D.
+
+### Fixed
+
+- Corrected reported road restrictions, junction movements, and turning directions.
+- Corrected reported traffic-light locations, including removing incorrectly mapped signals.
+
+> GPS recovery depends on device location services and signal availability. Always follow road signs and actual road conditions.
+
+[GitHub history](https://github.com/alanchungRM/lapan-malaysia/commits/main/)
+
 ## [1.0.54] — 2026-12-25
 
 Expanded Malaysia POI and Quick Stops coverage
