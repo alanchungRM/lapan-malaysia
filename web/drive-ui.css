@@ -428,3 +428,92 @@ html body.guiding #navBar #navRoutes:disabled{opacity:.65}
   padding:10px 44px 10px 30px!important;
  }
 }
+
+/* Illustrative junction preview: a small, non-modal card below the current
+   maneuver. Full instructions, ETA, hazards and controls always take priority. */
+.junction-preview[hidden],#junctionPreviewSetting[hidden]{display:none!important}
+.junction-preview{
+ margin-top:7px;border:1px solid var(--line,#4e626f);border-radius:11px;overflow:hidden;
+ background:#172733;color:#fff;--junction-route:#19c886;--junction-sky-a:#89b9d4;
+ --junction-sky-b:#cbdfe3;--junction-land:#739b7c;--junction-build:#c5c7be;--junction-tree:#397851;
+}
+html[data-theme="night"] .junction-preview{--junction-sky-a:#152939;--junction-sky-b:#435f6e;--junction-land:#364c49;--junction-build:#5d747b;--junction-tree:#2f5d4a}
+html[data-skin="sunset"] .junction-preview{--junction-route:#ff6c9b;--junction-sky-a:#9d78b6;--junction-sky-b:#ffbf98;--junction-land:#604d65;--junction-build:#b899ba;--junction-tree:#5d6e62}
+.junction-preview-head{display:flex;align-items:center;justify-content:space-between;padding:0 5px 0 9px;gap:6px;font-size:12px;font-weight:600;min-height:44px}
+html .junction-preview-head button{width:44px;min-height:44px;padding:0;margin:0;border:0;border-radius:7px;background:transparent;color:white;font-size:23px;line-height:1;display:grid;place-items:center}
+.junction-scene{display:block;width:100%;height:clamp(76px,13dvh,122px)}
+.junction-sky-top{stop-color:var(--junction-sky-a)}.junction-sky-bottom{stop-color:var(--junction-sky-b)}
+.junction-ground{fill:var(--junction-land)}.junction-buildings{fill:var(--junction-build)}
+.junction-windows{fill:#526675}.junction-trees{fill:var(--junction-tree)}.junction-route{fill:var(--junction-route)}
+.junction-preview[data-direction="right"] .junction-mirror{transform:translate(360px,0) scaleX(-1)}
+body:not(.guiding) #junctionPreview,body.guiding:has(#navpanel[data-mode="status"]) #junctionPreview,
+body.guiding #navpanel[data-compact] #junctionPreview,
+body.guiding #navpanel[data-junction-no-room] #junctionPreview,
+body.guiding:has(#navWarnings :is(#hazardWarning,#cameraWarning,#reportWarning,#limitWarning):not(.hidden):not([hidden]):not([data-warning-dismissed])) #junctionPreview,
+body.guiding:has(#reportAsk:not(.hidden):not([hidden])) #junctionPreview,
+body.guiding:has(#trafficOffer:not([hidden])) #junctionPreview{display:none!important}
+@media(max-height:660px) and (orientation:portrait){#junctionPreview{display:none!important}}
+@media(orientation:landscape){
+ #junctionPreview:not([data-landscape-junction]),#junctionPreview[data-landscape-no-room],
+ body.guiding.details-open #junctionPreview,body.guiding.drive-more #junctionPreview,body.guiding.nav-arrived #junctionPreview,
+ body.guiding:has(#awakeWarning:not([hidden]),#navigationProgress:not([hidden]),.maplibregl-compact-show) #junctionPreview{display:none!important}
+}
+@media(orientation:landscape){.junction-scene{height:88px}}
+
+/* Provider-backed sign and lane strip; perspective road remains a schematic. */
+.junction-picture{position:relative;overflow:hidden}
+.junction-sign[hidden],.junction-lanes[hidden],.junction-sign-extra[hidden]{display:none!important}
+.junction-sign{margin:4px auto 2px;max-width:calc(100% - 18px);width:max-content;display:flex;align-items:center;gap:8px;padding:5px 10px;border:2px solid #fff;border-radius:5px;background:#243d4b;color:white;box-shadow:0 2px 6px #0005}
+.junction-sign[data-sign="true"]{background:#08643e}
+.junction-sign-arrow{font-size:30px;font-weight:900;line-height:1;flex:none}
+.junction-sign>div{min-width:0}
+.junction-sign-label{display:block;font-size:10px;font-weight:600;opacity:.87}
+.junction-sign-name{display:block;font-size:clamp(13px,3.5vw,16px);line-height:1.16;font-weight:800;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.junction-sign-extra{display:block;font-size:11px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+.junction-lanes{display:flex;gap:3px;padding:3px 8px 4px;justify-content:center;background:#15212b;border-top:1px solid #ffffff16}
+.junction-lane{min-width:0;flex:1;display:flex;justify-content:center;align-items:center;gap:0;min-height:34px;border-radius:5px;color:#b1bac1;border:1px solid #ffffff18;background:#25313b;font-size:22px;line-height:1}
+.junction-lane>span{flex:0 1 auto;font-weight:800;font-family:system-ui,sans-serif}
+.junction-lane[data-recommended="true"]{background:#087a45;color:#dceee4;border-color:#7edf9f}
+.junction-lane[data-recommended="true"] span[data-follow="true"]{color:white}
+.junction-lane[data-recommended="true"] span[data-follow="false"]{color:#a3c6b4;opacity:.7}
+.junction-fork-road{display:none}
+.junction-preview[data-branch="true"] .junction-fork-road{display:block}
+.junction-picture .junction-scene{height:clamp(66px,10dvh,103px)}
+@media(orientation:landscape){.junction-picture .junction-scene{height:68px}.junction-sign-name{font-size:13px}}
+
+.junction-preview[data-branch="true"] .junction-turn-road{display:none}
+.junction-sign-ref[hidden]{display:none!important}
+.junction-sign-ref{display:inline-block;background:#ffdd54;color:#173025;font-size:12px;font-weight:900;line-height:1;padding:3px 7px;border-radius:3px;margin-bottom:2px}
+.junction-lane span{font-size:25px;line-height:1}
+.junction-lane:has(>span+span) span{font-size:18px}
+
+/* Prominent provider-verified motorway reference, in Malaysian sign colours. */
+.junction-sign-ref{font-size:16px;letter-spacing:.03em;padding:3px 10px;line-height:1.05;margin-bottom:3px}
+
+
+/* Landscape: one independent, bounded upper-right highway panel. The rail,
+   controls and turn/arrival cards remain in their existing places. */
+@media(orientation:landscape){
+ html body.guiding #driveHud > #junctionPreview[data-landscape-junction]{
+  position:fixed;left:var(--junction-landscape-left,100vw);top:var(--junction-landscape-top,12px);
+  width:var(--junction-landscape-width,0px);max-height:var(--junction-landscape-height,0px);
+  box-sizing:border-box;margin:0;z-index:870;box-shadow:0 3px 12px #0005;pointer-events:none;
+ }
+ html body.guiding #junctionPreview[data-landscape-junction] button{pointer-events:auto;touch-action:manipulation}
+ #junctionPreview[data-landscape-junction] .junction-preview-head{
+  min-height:44px;font-size:11px;
+ }
+ #junctionPreview[data-landscape-junction] .junction-lanes{padding:0 5px 3px;gap:3px}
+ #junctionPreview[data-landscape-junction] .junction-lane{min-height:29px;font-size:20px}
+ #junctionPreview[data-landscape-junction] .junction-picture{
+  display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:center;min-height:72px;gap:3px;padding:2px 4px 4px;
+ }
+ #junctionPreview[data-landscape-junction] .junction-picture:has(.junction-sign[hidden]){grid-template-columns:1fr}
+ #junctionPreview[data-landscape-junction] .junction-sign{box-sizing:border-box;width:100%;max-width:none;margin:0;gap:3px;padding:3px 4px;min-height:64px;box-shadow:none}
+ #junctionPreview[data-landscape-junction] .junction-sign-arrow{font-size:22px}
+ #junctionPreview[data-landscape-junction] .junction-sign-ref{font-size:14px;padding:2px 6px;margin-bottom:2px}
+ #junctionPreview[data-landscape-junction] .junction-sign-name{font-size:12px;line-height:1.13;-webkit-line-clamp:2}
+ #junctionPreview[data-landscape-junction] .junction-sign-label{font-size:9px}
+ #junctionPreview[data-landscape-junction] .junction-sign-extra{font-size:10px;max-width:110px}
+ #junctionPreview[data-landscape-junction] .junction-scene{height:72px;border-radius:5px}
+}

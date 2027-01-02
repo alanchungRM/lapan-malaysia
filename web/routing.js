@@ -186,7 +186,7 @@ async function request(from,to,alternatives,signal,_allowBasic,purpose='planning
  if(osrmOnly)error={allowBasic:true,retryAfterMs:0};
  if(!osrmOnly){
  try{
-  const {r,d}=await getJSON('/api/route',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({from,to,alternatives,purpose,vehicle,...(refresh?{refresh:true}:{}),...(avoidTolls?{avoidTolls:true}:{})})},signal,provider==='TomTom'?32000:avoidTolls?29000:19000);
+  const {r,d}=await getJSON('/api/route',{method:'POST',headers:{'Content-Type':'application/json',...(root.LapanJunctionPreview&&!/LapanMy[-/ ]|AndroidAuto/i.test(root.navigator?.userAgent||'')?{'X-Lapan-Junction-Preview':'1'}:{})},body:JSON.stringify({from,to,alternatives,purpose,vehicle,...(refresh?{refresh:true}:{}),...(avoidTolls?{avoidTolls:true}:{})})},signal,provider==='TomTom'?32000:avoidTolls?29000:19000);
   if(r.ok&&d.code==='Ok'&&d.routes?.length){
    d.routes.forEach(route=>route.vehicle=vehicle);
    if(d.source==='HERE'&&vehicle==='car'&&!avoidTolls)await preferBayuCrossover(d,from,to,alternatives,signal,refresh);

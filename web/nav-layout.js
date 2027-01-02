@@ -7,6 +7,8 @@
  const warnings=document.getElementById('navWarnings'),dismiss=document.getElementById('dismissDriveWarning');
  const warningHome=warnings?.parentNode,warningNext=warnings?.nextSibling;
  const reportAsk=document.getElementById('reportAsk');
+ const junction=document.getElementById('junctionPreview'),junctionHome=junction?.parentNode,junctionNext=junction?.nextSibling;
+ const speedChip=controls?.querySelector?.('.speed-chip'),limitChip=controls?.querySelector?.('.limit-sign');
  const warningRows=['hazardWarning','cameraWarning','reportWarning','limitWarning'].map(id=>document.getElementById(id)).filter(Boolean);
  const webDisplay=!/LapanMy-Android(?:Auto)?\//.test(window.navigator?.userAgent||'');
  const dismissed=new Map();
@@ -64,9 +66,57 @@
   if(root.style.getPropertyValue(name)!==px)root.style.setProperty(name,px);
  }
 
+ // A single live card moves between its original portrait position and the
+ // independent right-side HUD. No clones, duplicated event handlers or GPS state.
+ function mountJunction(){
+  if(!junction||!junctionHome||!webDisplay)return;
+  const detach=document.body.classList.contains('guiding')&&landscape.matches;
+  const parent=detach?hud:junctionHome;
+  if(junction.parentNode!==parent){
+   junction.toggleAttribute('data-landscape-junction',detach);
+   junction.toggleAttribute('data-landscape-no-room',detach);
+   parent.insertBefore(junction,!detach&&junctionNext?.parentNode===parent?junctionNext:null);
+  }
+  if(!detach){junction.removeAttribute('data-landscape-no-room');junction.removeAttribute('data-landscape-junction')}
+ }
+ function measureJunction(t,f,r){
+  if(!junction?.hasAttribute('data-landscape-junction'))return;
+  const width=root.clientWidth,height=root.clientHeight,top=Math.max(10,t.top||0);
+  const leftLimit=Math.max(t.right,f.right)+12;
+  const c=controls.getBoundingClientRect();
+  // Preserve the rail, driving actions and a visible central map lane. Controls
+  // lower on a phone may extend beneath the card; account for their actual boxes.
+  let right=width-12;
+  if(r.width>0&&!rail.hidden&&!rail.hasAttribute('data-no-room'))right=Math.min(right,r.left-10);
+  if(c.width>0&&c.left>=leftLimit&&c.top<top+154)right=Math.min(right,c.left-10);
+  // Above the lower speed/limit chips and controls; leave the centre/bottom
+  // road and pointer visible even on a short landscape viewport.
+  const credit=document.querySelector?.('#driveMap .maplibregl-ctrl-bottom-right')?.getBoundingClientRect?.();
+  // Preserve the attribution control; open credits also suppress the preview in CSS.
+  if(credit?.width>0&&credit.height>0&&credit.left>=leftLimit&&credit.bottom>top&&credit.top<top+160)right=Math.min(right,credit.left-8);
+  const available=right-leftLimit,keepGap=Math.min(84,Math.max(0,available-218));
+  const panelWidth=Math.min(330,available-keepGap);
+  const panelLeft=right-panelWidth;
+  let bottom=Math.min(height-12,height*.70);
+  for(const node of [controls,speedChip,limitChip]){
+   const b=node?.getBoundingClientRect?.();
+   if(b?.width>0&&b.height>0&&b.right>panelLeft&&b.left<right&&b.bottom>top)bottom=Math.min(bottom,b.top-8);
+  }
+  const finalWidth=panelWidth;
+  const usable=Number.isFinite(finalWidth)&&Number.isFinite(bottom)&&finalWidth>=218&&bottom-top>=158;
+  junction.toggleAttribute('data-landscape-no-room',!usable);
+  if(usable){
+   setSize('--junction-landscape-left',right-finalWidth);
+   setSize('--junction-landscape-top',top);
+   setSize('--junction-landscape-width',finalWidth);
+   setSize('--junction-landscape-height',bottom-top);
+  }
+ }
+
  function measure(){
   queued=false;
   refreshWarnings();
+  mountJunction();
   if(build)setSize('--nav-build-height',build.getBoundingClientRect().height);
   const f=footer.getBoundingClientRect(),t=turn.getBoundingClientRect(),r=rail.getBoundingClientRect();
   if(f.height>0)setSize('--nav-footer-height',f.height);
@@ -74,6 +124,13 @@
    const free=Math.max(0,f.top-(Number.isFinite(t.top)?t.top:t.bottom-t.height)-10);
    setSize('--nav-card-max',free);
    turn.toggleAttribute?.('data-compact',free<190);
+   // Reserve space for the full instruction and trip card. Measure the
+   // existing content without the optional preview to prevent layout loops.
+   if(junction&&junction.parentNode===turn&&Number.isFinite(turn.scrollHeight)){
+    const base=Math.max(0,turn.scrollHeight-(junction.offsetHeight||0));
+    turn.toggleAttribute?.('data-junction-no-room',free-base<235);
+   }
+
   }
   if(t.height>0){
    setSize('--nav-turn-bottom',t.bottom);
@@ -95,6 +152,7 @@
    const w=warnings.getBoundingClientRect();
    setSize('--landscape-warning-bottom',w.height?w.bottom+8:0);
   }else setSize('--landscape-warning-bottom',0);
+  measureJunction(t,f,r);
   if(!r.width)return;
   const intersectsX=card=>card.width>0&&card.left<r.right+12&&card.right>r.left-12;
   const touchesTurn=intersectsX(t),touchesTrip=intersectsX(f);
@@ -117,10 +175,10 @@
 
  if('ResizeObserver'in window){
   const observer=new ResizeObserver(schedule);
-  for(const node of [footer,turn,distance,build,warnings,controls,reportAsk,tray].filter(Boolean))observer.observe(node);
+  for(const node of [footer,turn,distance,build,warnings,controls,reportAsk,tray,junction,speedChip,limitChip].filter(Boolean))observer.observe(node);
  }else{
   const observer=new MutationObserver(schedule);
-  for(const node of [footer,turn,distance,build,warnings,controls,reportAsk,tray].filter(Boolean))observer.observe(node,{childList:true,subtree:true,characterData:true});
+  for(const node of [footer,turn,distance,build,warnings,controls,reportAsk,tray,junction,speedChip,limitChip].filter(Boolean))observer.observe(node,{childList:true,subtree:true,characterData:true});
  }
  function settle(){
   schedule();
@@ -178,6 +236,7 @@
  });
  guidance.observe(document.body,{attributes:true,attributeFilter:['class']});
  const visibility=new MutationObserver(schedule);
- visibility.observe(rail,{attributes:true,attributeFilter:['hidden']});
+ visibility.observe(rail,{attributes:true,attributeFilter:['hidden','data-no-room']});
+ if(junction)visibility.observe(junction,{attributes:true,attributeFilter:['hidden']});
  schedule();
 })();

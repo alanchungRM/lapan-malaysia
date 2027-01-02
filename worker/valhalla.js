@@ -58,7 +58,22 @@ const valhallaText = value => typeof value === 'string' ? value.replace(/[\u0000
 const valhallaMetric = value => Number.isFinite(value) && value >= 0;
 const valhallaSign = entries => Array.isArray(entries) ? entries.map(entry => valhallaText(entry?.text)).filter(Boolean).slice(0, 4).join(';') : '';
 
-function normalizeValhallaTrip(trip, vehicle) {
+const valhallaLaneBits=[[2,'STRAIGHT'],[4,'SHARP_LEFT'],[8,'LEFT'],[16,'SLIGHT_LEFT'],[32,'SLIGHT_RIGHT'],[64,'RIGHT'],[128,'SHARP_RIGHT'],[256,'U_TURN'],[512,'SLIGHT_LEFT'],[1024,'SLIGHT_RIGHT']];
+function valhallaJunction(entry){
+ const sign=valhallaSign(entry.sign?.exit_toward_elements)||valhallaSign(entry.sign?.exit_branch_elements)||valhallaSign(entry.sign?.exit_name_elements);
+ const raw=entry.lanes;let lanes=[];
+ const mask=2046,valid=n=>Number.isInteger(n)&&n>=0&&n<=mask&&(n&~mask)===0;
+ const decode=n=>[...new Set(valhallaLaneBits.filter(([b])=>n&b).map(([,name])=>name))];
+ // Reject unknown/undefined lane indications and inconsistent recommendation bits as a group.
+ if(Array.isArray(raw)&&raw.length>0&&raw.length<=8&&raw.every(l=>valid(l?.directions)&&l.directions>0&&
+   (l.active===undefined||(valid(l.active)&&(l.active&~l.directions)===0)))){
+  lanes=raw.map(l=>({directions:decode(l.directions),recommended:decode(l.active||0)}));
+  if(!lanes.some(l=>l.recommended.length)||lanes.some(l=>!l.directions.length||l.directions.length>4))lanes=[];
+ }
+ return {sign:sign.slice(0,160),lanes,...(entry.highway===true?{motorwayAfter:true}:{})};
+}
+
+function normalizeValhallaTrip(trip, vehicle, junction=false) {
   const summary = trip?.summary;
   const leg = trip?.legs?.[0];
   if (trip?.status !== 0 || trip.units !== 'kilometers' || trip.legs?.length !== 1 ||
@@ -93,6 +108,7 @@ function normalizeValhallaTrip(trip, vehicle) {
       ref:refs.join(';'),
       exits,
       destinations:toward,
+      ...(junction?{junction:valhallaJunction(entry)}:{}),
       guidanceText:ramp&&!exits?valhallaText(entry.instruction):'',
       distance:entry.length * 1000, duration:entry.time,
       instruction:'',
@@ -132,7 +148,7 @@ async function valhallaLocalTolls(input, estimateTolls) {
   }
 }
 
-export async function planValhallaRoute(env, body, estimateTolls) {
+export async function planValhallaRoute(env, body, estimateTolls,junction=false) {
   const endpoint = valhallaEndpoint(env);
   const vehicle = body.vehicle || 'car';
   const fallback = vehicle === 'car' && !body.avoidTolls;
@@ -144,7 +160,7 @@ export async function planValhallaRoute(env, body, estimateTolls) {
   const obstacles = globalThis.LapanRoadRestrictions.list();
   const payload = {
     locations:[body.from,body.to].map(([lon,lat]) => ({lat,lon})),
-    costing, units:'kilometers', alternates:body.alternatives ? 2 : 0,
+    costing, units:'kilometers', ...(junction?{turn_lanes:true}:{}), alternates:body.alternatives ? 2 : 0,
     costing_options:{[costing]:{use_ferry:0,...(body.avoidTolls ? {use_tolls:0,exclude_tolls:true} : {})}},
     ...(obstacles.length ? {exclude_polygons:obstacles.map(({west,east,south,north}) =>
       [[west,south],[east,south],[east,north],[west,north],[west,south]])} : {}),
@@ -182,7 +198,7 @@ export async function planValhallaRoute(env, body, estimateTolls) {
         return unavailable('Valhalla could not process the route request.');
       }
       const routes = [];
-      let rejected = false, blockedDelima = false;
+      let rejected = false, blockedDelima = false, blockedSouth = false;
       async function collectRoutes(data) {
         const trips = [data.trip,...(Array.isArray(data.alternates) ? data.alternates.slice(0,2).map(item => item?.trip) : [])];
         for (const trip of trips) {
@@ -192,8 +208,9 @@ export async function planValhallaRoute(env, body, estimateTolls) {
             continue;
           }
           try {
-            const {route,tollInput} = normalizeValhallaTrip(trip,vehicle);
+            const {route,tollInput} = normalizeValhallaTrip(trip,vehicle,junction);
             if (globalThis.LapanRoadRestrictions.blockedDelimaThrough?.(route.geometry.coordinates)) blockedDelima = true;
+            if (globalThis.LapanRoadRestrictions.blockedDelimaSouthbound?.(route.geometry.coordinates)) blockedSouth = true;
             if (globalThis.LapanRoadRestrictions.blocked(route.geometry.coordinates) ||
                 (body.avoidTolls && tollInput.sections.length)) {
               rejected = true;
@@ -207,11 +224,11 @@ export async function planValhallaRoute(env, body, estimateTolls) {
         }
       }
       await collectRoutes(data);
-      if (!routes.length && blockedDelima) {
-        const {west,east,south,north} = globalThis.LapanRoadRestrictions.delimaRetryArea;
-        const exit = [[west,south],[east,south],[east,north],[west,north],[west,south]];
+      if (!routes.length && (blockedDelima||blockedSouth)) {
+        const restrictions=globalThis.LapanRoadRestrictions;
+        const exits=[...(blockedDelima?[restrictions.delimaRetryArea]:[]),...(blockedSouth?[restrictions.delimaSouthRetryArea]:[])].map(({west,east,south,north})=>[[west,south],[east,south],[east,north],[west,north],[west,south]]);
         try {
-          const retry = await fetchTrip({...payload,exclude_polygons:[...(payload.exclude_polygons||[]),exit]},5000);
+          const retry = await fetchTrip({...payload,exclude_polygons:[...(payload.exclude_polygons||[]),...exits]},5000);
           if (retry.ok) await collectRoutes(await retry.json());
           if (retry.status === 429) valhallaPauseUntil = Date.now() + Math.max(30, Math.min(300, Number(retry.headers.get('Retry-After')) || 60))*1000;
         } catch {

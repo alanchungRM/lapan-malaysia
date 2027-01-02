@@ -29,17 +29,18 @@ export async function dispatchRoute(request,env,estimateTolls){
  let body;try{const text=await request.clone().text();if(text.length>1024)throw Error();body=JSON.parse(text);if(!body||Object.keys(body).some(k=>!['from','to','alternatives','purpose','refresh','vehicle','avoidTolls'].includes(k))||(body.avoidTolls!==undefined&&typeof body.avoidTolls!=='boolean')||(body.vehicle!==undefined&&!['car','motorcycle'].includes(body.vehicle))||!routePoint(body.from)||!routePoint(body.to)||typeof body.alternatives!=='boolean'||(body.purpose!==undefined&&!['planning','rerouting'].includes(body.purpose))||(body.refresh!==undefined&&typeof body.refresh!=='boolean'))throw Error()}catch{return Response.json({error:'Choose valid Malaysian starting and destination points.'},{status:400})}
  if(request.method!=='POST')return Response.json({error:'POST required'},{status:405});
  const u=new URL(request.url);if(request.headers.get('origin')&&request.headers.get('origin')!==u.origin)return Response.json({error:'Origin not allowed'},{status:403});
+ const junction=request.headers.get('x-lapan-junction-preview')==='1';
  const setting=await routingSetting(env);
  if(setting.provider==='OSRM'&&body.avoidTolls)return Response.json({error:'Toll avoidance is unavailable with basic routing. Choose Faster or try again later.',allowBasic:false},{status:422,headers:{'Cache-Control':'private, no-store'}});
  if(setting.provider==='OSRM')return Response.json({error:body.vehicle==='motorcycle'?'Motorcycle routing requires TomTom or HERE.':'Paid routing is disabled. OSRM is selected.',allowBasic:body.vehicle!=='motorcycle'},{status:503,headers:{'Cache-Control':'private, no-store'}});
- if(setting.provider==='Valhalla')return planValhallaRoute(env,body,estimateTolls);
+ if(setting.provider==='Valhalla')return planValhallaRoute(env,body,estimateTolls,junction);
  let response=setting.provider==='HERE'
   ?await planHereRoute(request,env,body,estimateTolls)
   :await planLiveRoute(request,{...env,TOMTOM_ROUTING_DISABLED:'false',TOMTOM_GEOMETRY_MODE:publicTomTomGeometry(env)},estimateTolls);
  if(setting.provider==='TomTom'&&!response.ok&&valhallaEndpoint(env)){
   const failure=await response.clone().json();
   if(failure.allowBasic===true||failure.code==='restricted-route'){
-   const secondary=await planValhallaRoute(env,body,estimateTolls);
+   const secondary=await planValhallaRoute(env,body,estimateTolls,junction);
    if(secondary.ok)console.info('TomTom routing fell back to Valhalla',{
     status:response.status, reason:failure.code==='restricted-route'?'restricted-route':
      response.status===429?'rate-limited-or-busy':'primary-unavailable',

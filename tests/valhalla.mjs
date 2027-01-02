@@ -39,12 +39,12 @@ const trip = (vehicle,hasToll,points=coordinates) => ({
   legs:[{shape:shape(points),maneuvers:[
     {type:1,begin_shape_index:0,end_shape_index:1,length:0.3,time:30,travel_mode:'drive',travel_type:vehicle,toll:hasToll},
     {type:20,begin_shape_index:1,end_shape_index:2,length:0.3,time:30,travel_mode:'drive',travel_type:vehicle,
-      sign:{exit_number_elements:[{text:'103B'}],exit_branch_elements:[{text:'E5'}]}},
+      sign:{exit_number_elements:[{text:'103B'}],exit_branch_elements:[{text:'E5'}],exit_toward_elements:[{text:'Klang'}]},lanes:[{directions:2},{directions:32,active:32}]},
     {type:4,begin_shape_index:2,end_shape_index:2,length:0,time:0,travel_mode:'drive',travel_type:vehicle},
   ]}],
 });
 const request = (path, body, vars=env) => worker.fetch(new Request('https://test.example'+path,body ? {
-  method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
+  method:'POST',headers:{'Content-Type':'application/json','X-Lapan-Junction-Preview':'1'},body:JSON.stringify(body),
 } : undefined),vars);
 const inputs = {from:coordinates[0],to:coordinates[2],alternatives:true};
 const originalFetch = globalThis.fetch;
@@ -68,7 +68,8 @@ globalThis.fetch = async (url, options) => {
   assert.equal(options.method,'POST');
   assert.equal(options.redirect,'manual','Cloudflare-compatible without automatic redirects');
   assert.equal(options.headers['X-Client-Id'],'lapan-navigation');
-  const {costing,costing_options,exclude_polygons} = JSON.parse(options.body);
+  const {costing,costing_options,exclude_polygons,turn_lanes} = JSON.parse(options.body);
+  assert.equal(turn_lanes,true);
   if (mode==='junction') {
     junctionAttempts.push(exclude_polygons.length);
     return Response.json({trip:trip('car',false,exclude_polygons.length===baseObstacleCount?straight:detour)});
@@ -99,6 +100,7 @@ try {
   const normal = await request('/api/route',{...inputs,refresh:true});
   assert.equal(normal.status,200);
   const data = await normal.json();
+  assert.deepEqual(data.routes[0].legs[0].steps[1].junction,{sign:'Klang',lanes:[{directions:['STRAIGHT'],recommended:[]},{directions:['SLIGHT_RIGHT'],recommended:['SLIGHT_RIGHT']}]});
   assert.equal(data.source,'Valhalla');
   assert.equal(data.routes.length,2);
   assert.deepEqual(data.routes[0].geometry.coordinates,coordinates);

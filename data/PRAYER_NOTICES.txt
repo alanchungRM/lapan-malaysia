@@ -7,8 +7,8 @@ https://www.openstreetmap.org/copyright
 
 Source: Geofabrik Malaysia, Singapore and Brunei OpenStreetMap extract.
 https://download.geofabrik.de/asia/malaysia-singapore-brunei.html
-OSM data through: 2026-11-03T21:24:23Z
-Included records: 6678
+OSM data through: 2026-12-31T21:24:20Z
+Included records: 6924
 
 Changes: retained only amenity=place_of_worship + religion=muslim; excluded known access=private/no and locations outside the app's Malaysia boundary polygons; selected/truncated listing fields and rounded coordinates. Building/area locations use an internal representative point; line features use a midpoint. Geographic filtering reuses geoBoundaries gbOpen MYS ADM1 (2017), OSM-derived, rounded/grouped into the app's regions. Some border/island places may be omitted by this approximation.
 Boundary source: https://github.com/wmgeolab/geoBoundaries/tree/main/releaseData/gbOpen/MYS/ADM1

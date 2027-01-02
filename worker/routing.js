@@ -389,13 +389,94 @@ function rampModifier(code,message,step,points,previous,next,type){
  // only for an explicitly identified exit. No additional provider call.
  return type==='off ramp'?rampGeometrySide(points,previous,step,next)||'unknown':'straight';
 }
-function normalizeLiveRoute(route,checkedAt){const summary=route.summary,points=(route.legs||[]).flatMap(l=>(l.points||[]).map(p=>[p.longitude,p.latitude])),instructions=route.guidance?.instructions;if(!summary||!Number.isFinite(summary.travelTimeInSeconds)||summary.travelTimeInSeconds<=0||!Number.isFinite(summary.lengthInMeters)||summary.lengthInMeters<=0||points.length<2||points.length>100000||!points.every(routePoint)||!Array.isArray(instructions)||instructions.length<2)throw Error('Incomplete route');if((route.sections||[]).some(s=>s.simpleCategory==='ROAD_CLOSURE'))throw Error('Closed route');if(globalThis.LapanRoadRestrictions.blockedDelimaThrough?.(points))throw Error('Delima northbound through restriction');if(globalThis.LapanRoadRestrictions.blocked(points))throw Error('Reported restricted junction');
+// Lane sections must identify the immediate approach to this exact maneuver.
+ // Do not carry the provider's lanes/signs onto a locally corrected geometry.
+const tomTomLaneDirections=new Set(['STRAIGHT','SLIGHT_LEFT','LEFT','SHARP_LEFT','SLIGHT_RIGHT','RIGHT','SHARP_RIGHT','LEFT_U_TURN','RIGHT_U_TURN']);
+function tomTomLaneSections(route,i,previous,points){
+ return (Array.isArray(route.sections)?route.sections:[]).filter(sec=>sec?.sectionType==='LANES'&&
+  Number.isInteger(sec.startPointIndex)&&sec.startPointIndex>=0&&sec.startPointIndex>=previous?.pointIndex&&
+  sec.startPointIndex<i.pointIndex&&sec.endPointIndex===i.pointIndex&&sec.endPointIndex<points.length);
+}
+function tomTomJunction(route,i,previous,points){
+ const sign=routeText(i.signpostText).slice(0,160);
+ const candidates=tomTomLaneSections(route,i,previous,points);
+ let lanes=[];
+ if(candidates.length===1&&Array.isArray(candidates[0].lanes)&&candidates[0].lanes.length>0&&candidates[0].lanes.length<=8){
+  const raw=candidates[0].lanes;
+  if(raw.every(l=>Array.isArray(l?.directions)&&l.directions.length>0&&l.directions.length<=4&&l.directions.every(d=>tomTomLaneDirections.has(d))&&(l.follow===undefined||l.directions.includes(l.follow)))){
+   lanes=raw.map(l=>({directions:[...new Set(l.directions)],recommended:l.follow?[l.follow]:[]}));
+   if(!lanes.some(l=>l.recommended.length))lanes=[];
+  }
+ }
+ const motorway=(Array.isArray(route.sections)?route.sections:[]).filter(sec=>sec?.sectionType==='MOTORWAY'&&Number.isInteger(sec.startPointIndex)&&Number.isInteger(sec.endPointIndex)&&sec.startPointIndex>=0&&sec.endPointIndex<points.length&&sec.startPointIndex<sec.endPointIndex);
+ const motorwayBefore=motorway.some(sec=>sec.startPointIndex<i.pointIndex&&sec.endPointIndex>=i.pointIndex);
+ const motorwayAfter=motorway.some(sec=>sec.startPointIndex<=i.pointIndex&&sec.endPointIndex>i.pointIndex);
+ return {sign,lanes,...(motorwayBefore?{motorwayBefore:true}:{}),...(motorwayAfter?{motorwayAfter:true}:{})};
+}
+// A localized correction must not suppress genuine motorway junctions far
+// away. Retrieve the ORIGINAL provider metadata, never the adjusted section
+// indices. Require identical maneuver and original point objects across the
+// immediate approach/departure, including the entire lane section if shown.
+function untouchedTomTomJunctions(original,corrected){
+ if(original?.legs?.length!==1||corrected?.legs?.length!==1)return ()=>null;
+ const before=original.legs[0].points,after=corrected.legs[0].points;
+ if(!Array.isArray(before)||!Array.isArray(after)||!Array.isArray(original.guidance?.instructions))return ()=>null;
+ const originalCoords=before.map(p=>[p.longitude,p.latitude]);
+ const correctedCoords=after.map(p=>[p.longitude,p.latitude]);
+ const originIndex=new Map();
+ for(let n=0;n<before.length;n++)originIndex.set(before[n],originIndex.has(before[n])?-1:n);
+ const oldGuidance=original.guidance.instructions.filter((step,index,all)=>!pandamaranThroughCue(step,all[index+1],originalCoords));
+ const oldSteps=new Map();
+ for(let n=0;n<oldGuidance.length;n++){
+  const step=oldGuidance[n],idx=step.pointIndex;
+  oldSteps.set(idx,oldSteps.has(idx)?null:{step,previous:oldGuidance[n-1]});
+ }
+ // Reused point objects are preserved by the correction functions. Inserted,
+ // replaced, reordered or unrecognized points fail closed. No guessed match.
+ function sameSpan(first,last,shift){
+  if(first<0||last>=after.length||first>last||first+shift<0||last+shift>=before.length)return false;
+  for(let n=first;n<=last;n++)if(after[n]!==before[n+shift])return false;
+  return true;
+ }
+ function sameManeuver(a,b){
+  if(!a||!b||a.maneuver!==b.maneuver||a.point?.longitude!==b.point?.longitude||a.point?.latitude!==b.point?.latitude)return false;
+  for(const field of ['street','message','signpostText','exitNumber','roundaboutExitNumber','roadNumbers'])if(JSON.stringify(a[field])!==JSON.stringify(b[field]))return false;
+  return true;
+ }
+ return (step,previous)=>{
+  const ci=step.pointIndex,oi=originIndex.get(after[ci]);
+  if(!Number.isInteger(oi)||oi<0)return null;
+  const originalStep=oldSteps.get(oi);
+  if(!originalStep||!sameManeuver(step,originalStep.step))return null;
+  // Keep at least 60 m of unchanged geometry on both sides. The renderer
+  // derives the junction arms from the nearby route, not the display trace.
+  let first=ci,last=ci,metres=0;
+  while(first>0&&metres<60){metres+=bayuMetres(correctedCoords[first],correctedCoords[first-1]);first--}
+  metres=0;
+  while(last<after.length-1&&metres<60){metres+=bayuMetres(correctedCoords[last],correctedCoords[last+1]);last++}
+  const shift=oi-ci;
+  if(!sameSpan(first,last,shift))return null;
+  if(first===0&&first+shift!==0||last===after.length-1&&last+shift!==before.length-1)return null;
+  // On an exit to an unnumbered road, the preceding E-reference must still
+  // agree with the provider approach. Otherwise suppress rather than guess.
+  if(JSON.stringify(previous?.roadNumbers)!==JSON.stringify(originalStep.previous?.roadNumbers))return null;
+  const data=tomTomJunction(original,originalStep.step,originalStep.previous,originalCoords);
+  if(data.lanes.length){
+   const lane=tomTomLaneSections(original,originalStep.step,originalStep.previous,originalCoords)[0];
+   if(!lane||!sameSpan(lane.startPointIndex-shift,lane.endPointIndex-shift,shift))data.lanes=[];
+  }
+  return data;
+ };
+}
+function normalizeLiveRoute(route,checkedAt,junction=false,corrected=false){const summary=route.summary,points=(route.legs||[]).flatMap(l=>(l.points||[]).map(p=>[p.longitude,p.latitude])),instructions=route.guidance?.instructions;if(!summary||!Number.isFinite(summary.travelTimeInSeconds)||summary.travelTimeInSeconds<=0||!Number.isFinite(summary.lengthInMeters)||summary.lengthInMeters<=0||points.length<2||points.length>100000||!points.every(routePoint)||!Array.isArray(instructions)||instructions.length<2)throw Error('Incomplete route');if((route.sections||[]).some(s=>s.simpleCategory==='ROAD_CLOSURE'))throw Error('Closed route');if(globalThis.LapanRoadRestrictions.blockedDelimaThrough?.(points))throw Error('Delima northbound through restriction');if(globalThis.LapanRoadRestrictions.blockedDelimaSouthbound?.(points))throw Error('Delima southbound left only restriction');if(globalThis.LapanRoadRestrictions.blocked(points))throw Error('Reported restricted junction');
 const duration=summary.travelTimeInSeconds,distance=summary.lengthInMeters;let lastIndex=-1,lastOffset=-1,lastTime=-1;const records=instructions.map(i=>{if(!Number.isInteger(i.pointIndex)||i.pointIndex<0||i.pointIndex>=points.length||i.pointIndex<lastIndex||!Number.isFinite(i.routeOffsetInMeters)||i.routeOffsetInMeters<lastOffset||i.routeOffsetInMeters>distance+10||!Number.isFinite(i.travelTimeInSeconds)||i.travelTimeInSeconds<lastTime||i.travelTimeInSeconds>duration+10||!routePoint([i.point?.longitude,i.point?.latitude]))throw Error('Invalid guidance');lastIndex=i.pointIndex;lastOffset=i.routeOffsetInMeters;lastTime=i.travelTimeInSeconds;return i});if(records[0].maneuver!=='DEPART'||!/^ARRIVE/.test(records.at(-1).maneuver)||records[0].routeOffsetInMeters>10||Math.abs(records.at(-1).routeOffsetInMeters-distance)>30)throw Error('Missing endpoints');
 const guidance=records.filter((step,index)=>!pandamaranThroughCue(step,records[index+1],points));
+const junctionFor=!junction?()=>null:!corrected?(step,previous)=>tomTomJunction(route,step,previous,points):untouchedTomTomJunctions(corrected,route);
 const steps=guidance.map((i,n)=>{const next=guidance[n+1],point=[i.point.longitude,i.point.latitude],code=i.maneuver||'';
  const type=code==='DEPART'?'depart':/^ARRIVE/.test(code)?'arrive':/ROUNDABOUT/.test(code)?(/^EXIT_ROUNDABOUT/.test(code)?'exit roundabout':'roundabout'):/^(ENTRANCE_RAMP|ENTER_(MOTORWAY|FREEWAY|HIGHWAY))/.test(code)?'on ramp':/EXIT/.test(code)?'off ramp':/KEEP|BEAR/.test(code)?'fork':code==='STRAIGHT'?'continue':'turn';
  const message=routeText(i.message),modifier=/ramp$/.test(type)?rampModifier(code,message,i,points,guidance[n-1],next,type):/LEFT/.test(code)?'left':/RIGHT/.test(code)?'right':code==='MAKE_UTURN'?'uturn':'straight';
- let coordinates=next?[point,...points.slice(i.pointIndex+1,next.pointIndex+1),[next.point.longitude,next.point.latitude]]:[point];coordinates=coordinates.filter((p,j,a)=>!j||p[0]!==a[j-1][0]||p[1]!==a[j-1][1]);return {name:routeText(i.street),ref:Array.isArray(i.roadNumbers)?i.roadNumbers.map(routeText).filter(Boolean).join(';'):'',exits:Number.isInteger(i.exitNumber)&&i.exitNumber>0?String(i.exitNumber):routeText(i.exitNumber),destinations:routeText(i.signpostText),instruction:message,distance:next?Math.max(0,next.routeOffsetInMeters-i.routeOffsetInMeters):0,duration:next?Math.max(0,next.travelTimeInSeconds-i.travelTimeInSeconds):0,geometry:{type:'LineString',coordinates},maneuver:{location:point,type,modifier,...(Number.isInteger(i.roundaboutExitNumber)?{exit:i.roundaboutExitNumber}:{})}}});
+ const verifiedJunction=junctionFor(i,guidance[n-1]);
+ let coordinates=next?[point,...points.slice(i.pointIndex+1,next.pointIndex+1),[next.point.longitude,next.point.latitude]]:[point];coordinates=coordinates.filter((p,j,a)=>!j||p[0]!==a[j-1][0]||p[1]!==a[j-1][1]);return {name:routeText(i.street),ref:Array.isArray(i.roadNumbers)?i.roadNumbers.map(routeText).filter(Boolean).join(';'):'',exits:Number.isInteger(i.exitNumber)&&i.exitNumber>0?String(i.exitNumber):routeText(i.exitNumber),destinations:routeText(i.signpostText),instruction:message,...(junction?(verifiedJunction?{junction:verifiedJunction}:{junctionSuppressed:true}):{}),distance:next?Math.max(0,next.routeOffsetInMeters-i.routeOffsetInMeters):0,duration:next?Math.max(0,next.travelTimeInSeconds-i.travelTimeInSeconds):0,geometry:{type:'LineString',coordinates},maneuver:{location:point,type,modifier,...(Number.isInteger(i.roundaboutExitNumber)?{exit:i.roundaboutExitNumber}:{})}}});
 const tollSections=(route.sections||[]).filter(s=>s.sectionType==='TOLL'&&Number.isInteger(s.startPointIndex)&&Number.isInteger(s.endPointIndex)&&s.startPointIndex>=0&&s.endPointIndex<points.length&&s.startPointIndex<s.endPointIndex).map(s=>({startPointIndex:s.startPointIndex,endPointIndex:s.endPointIndex}));
 return {duration,distance,tollSections,trafficSections:routeTrafficSections(route,points),geometry:{type:'LineString',coordinates:points},legs:[{steps}],provider:'TomTom',closureCheckedAt:checkedAt,trafficCheckedAt:checkedAt,trafficDelay:route.bayuCrossover?null:Number(summary.trafficDelayInSeconds)||0};}
 // Correction functions retain original point objects for unchanged road
@@ -418,14 +499,16 @@ function protectedCorrectionRanges(original,corrected){
 }
 export async function planLiveRoute(request,env={},estimateTolls=async()=>null){const json=(d,status=200)=>Response.json(d,{status,headers:{'Cache-Control':'private, no-store'}}),u=new URL(request.url);if(request.method!=='POST')return json({error:'POST required'},405);if(request.headers.get('origin')&&request.headers.get('origin')!==u.origin)return json({error:'Origin not allowed'},403);let body;try{const raw=await request.text();if(raw.length>1024)throw Error();body=JSON.parse(raw);if(!body||Object.keys(body).some(k=>!['from','to','alternatives','purpose','refresh','vehicle','avoidTolls'].includes(k))||(body.avoidTolls!==undefined&&typeof body.avoidTolls!=='boolean')||(body.vehicle!==undefined&&!['car','motorcycle'].includes(body.vehicle))||!routePoint(body.from)||!routePoint(body.to)||typeof body.alternatives!=='boolean'||(body.refresh!==undefined&&typeof body.refresh!=='boolean')||(body.purpose!==undefined&&!['planning','rerouting'].includes(body.purpose)))throw Error()}catch{return json({error:'Choose valid Malaysian starting and destination points.'},400)}if(env.TOMTOM_ROUTING_DISABLED==='true')return json({error:'TomTom routing is disabled for OSRM staging tests.',allowBasic:true},503);if(!env.TOMTOM_API_KEY)return json({error:'Live routing is unavailable. Closures have not been checked.',allowBasic:true},503);
 if(Date.now()<routeProviderPauseUntil)return json({error:'Live routing is temporarily limited. Please wait before retrying.',allowBasic:true,retryAfterSeconds:Math.ceil((routeProviderPauseUntil-Date.now())/1000)},429);
+const junction=request.headers.get('x-lapan-junction-preview')==='1';
 const precision=env.TOMTOM_GEOMETRY_MODE==='original'?'default':'full';
 const hybrid=['production','staging'].includes(env.LAPAN_ENVIRONMENT)&&env.TOMTOM_GEOMETRY_MODE==='hybrid';
-const key=JSON.stringify({precision,hybrid,from:body.from,to:body.to,alternatives:body.alternatives,vehicle:body.vehicle||'car',avoidTolls:body.avoidTolls===true}),now=Date.now(),cached=liveRouteCache.get(key);if(body.refresh)liveRouteCache.delete(key);if(!body.refresh&&cached&&now-cached.at<((body.purpose||'planning')==='planning'?120000:30000))return json(cached.data);if(liveRoutePending.has(key))return (await liveRoutePending.get(key)).clone();const ip=request.headers.get('cf-connecting-ip')||'anonymous',client=liveRouteClients.get(ip);if(client&&now-client.at<60000&&client.n>=15||liveRouteInFlight>=4)return json({error:'Live routing is busy. Please retry shortly.',allowBasic:true},429);liveRouteClients.set(ip,client&&now-client.at<60000?{at:client.at,n:client.n+1}:{at:now,n:1});if(liveRouteClients.size>1000)liveRouteClients.delete(liveRouteClients.keys().next().value);liveRouteInFlight++;
+const key=JSON.stringify({precision,hybrid,junction,from:body.from,to:body.to,alternatives:body.alternatives,vehicle:body.vehicle||'car',avoidTolls:body.avoidTolls===true}),now=Date.now(),cached=liveRouteCache.get(key);if(body.refresh)liveRouteCache.delete(key);if(!body.refresh&&cached&&now-cached.at<((body.purpose||'planning')==='planning'?120000:30000))return json(cached.data);if(liveRoutePending.has(key))return (await liveRoutePending.get(key)).clone();const ip=request.headers.get('cf-connecting-ip')||'anonymous',client=liveRouteClients.get(ip);if(client&&now-client.at<60000&&client.n>=15||liveRouteInFlight>=4)return json({error:'Live routing is busy. Please retry shortly.',allowBasic:true},429);liveRouteClients.set(ip,client&&now-client.at<60000?{at:client.at,n:client.n+1}:{at:now,n:1});if(liveRouteClients.size>1000)liveRouteClients.delete(liveRouteClients.keys().next().value);liveRouteInFlight++;
 const work=(async()=>{
  try{
   const a=body.from,b=body.to,url=new URL(`https://api.tomtom.com/routing/1/calculateRoute/${a[1]},${a[0]}:${b[1]},${b[0]}/json`);
   for(const [k,v]of Object.entries({key:env.TOMTOM_API_KEY,traffic:'true',departAt:'now',routeType:'fastest',travelMode:body.vehicle||'car',routeRepresentation:'polyline',coordinatePrecision:precision,instructionsType:'text',language:'en-GB',maxAlternatives:body.alternatives?'2':'0',sectionType:'traffic'}))url.searchParams.set(k,v);
   url.searchParams.append('sectionType','toll');
+  if(junction){url.searchParams.append('sectionType','lanes');url.searchParams.append('sectionType','motorway')}
   if(body.avoidTolls)url.searchParams.append('avoid','tollRoads');
   const avoidAreas=globalThis.LapanRoadRestrictions.avoidAreas(),hasAreas=avoidAreas.rectangles.length>0;
   const signal=AbortSignal.timeout(body.avoidTolls?12000:18000);
@@ -447,18 +530,18 @@ const work=(async()=>{
   }
   async function routeCandidates(response){
    const raw=await response.json(),checkedAt=new Date().toISOString(),routes=[];
-   let blocked=false,blockedDelima=false;
+   let blocked=false,blockedDelima=false,blockedSouth=false;
    for(const route of (raw.routes||[]).slice(0,6)){
     if(body.avoidTolls&&route.sections?.some(s=>s.sectionType==='TOLL'))continue;
     try{
-     let normalized=normalizeLiveRoute(route,checkedAt);
+     let normalized=normalizeLiveRoute(route,checkedAt,junction);
      const crossover=body.vehicle==='motorcycle'?route:applyBayuCrossover(route);
      const local=useBayuDamaiRoundabout(alignDelimaRightTurn(crossover),b);
      const corrected=hybrid&&body.vehicle!=='motorcycle'?kebunSlipCorrection(local):local;
      let selectedRoute=route;
      if(corrected!==route){
       try{
-       normalized=normalizeLiveRoute(corrected,checkedAt);
+       normalized=normalizeLiveRoute(corrected,checkedAt,junction,route);
        if(crossover!==route)normalized.bayuCrossover=true;
        if(corrected.bayuRoundabout){normalized.bayuRoundabout=true;normalized.trafficDelay=null;}
        if(corrected.kebunSlip){normalized.kebunSlip=true;normalized.trafficDelay=null;}
@@ -470,9 +553,10 @@ const work=(async()=>{
     }catch(error){
      if(error.message==='Reported restricted junction')blocked=true;
      if(error.message==='Delima northbound through restriction')blockedDelima=true;
+     if(error.message==='Delima southbound left only restriction')blockedSouth=true;
     }
    }
-   return {routes,checkedAt,blocked,blockedDelima};
+   return {routes,checkedAt,blocked,blockedDelima,blockedSouth};
   }
   // Check every candidate against Lapan's restrictions. Send avoidance areas only
   // when the standard toll-avoidance request cannot produce a legal candidate.
@@ -499,6 +583,8 @@ const work=(async()=>{
      const additional=await routeCandidates(extra);
      candidates.checkedAt??=additional.checkedAt;
      candidates.blocked||=additional.blocked;
+     candidates.blockedDelima||=additional.blockedDelima;
+     candidates.blockedSouth||=additional.blockedSouth;
      for(const candidate of additional.routes){
       const coordinates=JSON.stringify(candidate.normalized.geometry.coordinates);
       if(candidates.routes.some(({normalized})=>JSON.stringify(normalized.geometry.coordinates)===coordinates))continue;
@@ -510,9 +596,9 @@ const work=(async()=>{
     }
    }catch{/* An extra search failure leaves the checked primary route available. */}
   }
-  if(!candidates.routes.length&&candidates.blockedDelima){
+  if(!candidates.routes.length&&(candidates.blockedDelima||candidates.blockedSouth)){
    try{
-    const retry=await fetchRoutes(true,url,AbortSignal.timeout(5000),globalThis.LapanRoadRestrictions.avoidAreas(true));
+    const retry=await fetchRoutes(true,url,AbortSignal.timeout(5000),globalThis.LapanRoadRestrictions.avoidAreas(candidates.blockedDelima,candidates.blockedSouth));
     if(retry.ok){
      const legal=await routeCandidates(retry);
      if(legal.routes.length)candidates=legal;
@@ -521,7 +607,7 @@ const work=(async()=>{
   }
   if(!candidates.routes.length){
    if(!response.ok&&!candidates.blocked)return upstreamError(response);
-   return noRoute(candidates.blocked||candidates.blockedDelima);
+   return noRoute(candidates.blocked||candidates.blockedDelima||candidates.blockedSouth);
   }
   if(candidates.routes.some(({normalized})=>normalized.bayuRoundabout)){
    candidates.routes.sort((a,b)=>Number(!!b.normalized.bayuRoundabout)-Number(!!a.normalized.bayuRoundabout));
@@ -534,7 +620,7 @@ const work=(async()=>{
    try{
     junctionCheck=await enhanceGeneralJunction(env,primary.route,body,primary.protectedRanges,junctionDeadline-1000);
     if(junctionCheck.route!==primary.route){
-     const normalized=normalizeLiveRoute(junctionCheck.route,candidates.checkedAt);
+     const normalized=normalizeLiveRoute(junctionCheck.route,candidates.checkedAt,junction,primary.originalRoute||true);
      for(const flag of ['vehicle','bayuCrossover','bayuRoundabout','kebunSlip'])if(primary.normalized[flag]!==undefined)normalized[flag]=primary.normalized[flag];
      normalized.generalJunction=junctionCheck.route.generalJunction;normalized.trafficDelay=null;
      primary.route=junctionCheck.route;primary.normalized=normalized;

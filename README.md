@@ -116,6 +116,8 @@ Without a generated directory, the build still works with the existing providers
 
 ## Optional nationwide POI hosting
 
+The hosted v1.0.56 release uses 988,558 searchable records (459 added from the 31 December 2026 OpenStreetMap extract). Self-hosters regenerate and configure their own external directory; the maintainer’s storage URL and generated manifest are intentionally not included.
+
 See [POI storage setup](docs/POI_STORAGE.md) to prepare an Overture snapshot, upload it to your own Cloudflare Pages project, and supply your own build-time origin and generated manifest. The public source includes a configuration example and excludes the maintainer's account and actual deployment origin. Without a prepared directory, the optional additional search is empty and normal Photon search remains available.
 
 ### Optional GTA Sunset music

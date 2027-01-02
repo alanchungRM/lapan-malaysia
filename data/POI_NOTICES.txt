@@ -1,3 +1,15 @@
+Hosted Quick Stops: OSM update through 2026-12-31T21:24:20Z; category-tagged additions, prior entries retained. Parking and crisis categories remain unchanged pending access and listing verification. Search index updated through 2026-12-31T21:24:20Z: 459 new records, total 988,558. © OpenStreetMap contributors, ODbL 1.0.
+
+OSM refresh through 2026-12-22T21:21:12Z, Geofabrik Malaysia-Singapore-Brunei extract. 14,733 unmatched named public places were added after Malaysia polygon and nearby-name duplicate filtering. Existing unidentified legacy records retained. New OSM entries under ODbL 1.0, © OpenStreetMap contributors. https://download.geofabrik.de/asia/malaysia-singapore-brunei.html
+
+Lapan Malaysia search directory
+This combined directory includes © OpenStreetMap contributors, via the HOT Malaysia Points of Interest export on HDX, snapshot 2026-11-03. The combined database is made available under ODbL 1.0.
+https://data.humdata.org/dataset/hotosm_mys_points_of_interest
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+The import selects named places inside Lapan's Malaysian boundary (geoBoundaries gbOpen MYS ADM1, OSM-derived), uses representative points for areas, and suppresses nearby same-name records. The searchable index and its record blocks are available in this deployment's dataset directory referenced by /poi-pages-manifest.json.
+Original Overture component notices follow.
+
 Malaysia business directory for Lapan
 Source: Overture Maps Places, release 2026-10-21.0.
 Coverage: Malaysian country-coded places across Peninsular Malaysia, Sabah, Sarawak and Labuan, within bounding box 99.5,0.8,119.6,7.6. Coverage varies by area and does not include every place.

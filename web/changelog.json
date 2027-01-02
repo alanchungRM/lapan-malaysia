@@ -1,12 +1,27 @@
 [
   {
+    "version": "1.0.56",
+    "date": "2027-01-02",
+    "title": "Highway junction previews and nationwide map updates",
+    "changes": {
+      "Added": [
+        "Highway junction preview with expressway numbers, road signs, exit numbers and recommended lanes when available.",
+        "Right-side highway junction panel in landscape navigation."
+      ],
+      "Improved": [
+        "Expanded nationwide POI search to 988,558 searchable records (+459).",
+        "Updated nationwide traffic light, speed limit and road hazard data.",
+        "Refreshed mosque, surau and Quick Stops coverage across Malaysia."
+      ]
+    },
+    "notes": [],
+    "commits": []
+  },
+  {
     "version": "1.0.55",
     "date": "2026-12-31",
     "title": "More reliable navigation and enhanced security",
     "changes": {
-      "Added": [
-        "Added verified local points of interest, including sports and pickleball venues."
-      ],
       "Improved": [
         "Automatically reconnect GPS after a temporary signal loss without restarting navigation or losing the destination.",
         "Resume guidance automatically and recalculate from a reliable current location when needed.",

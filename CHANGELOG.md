@@ -2,13 +2,26 @@
 
 Public feature updates and fixes. Dates use Malaysia time.
 
-## [1.0.55] — 2026-12-31
+## [1.0.56] — 2027-01-02
 
-More reliable navigation and enhanced security
+Highway junction previews and nationwide map updates
 
 ### Added
 
-- Added verified local points of interest, including sports and pickleball venues.
+- Highway junction preview with expressway numbers, road signs, exit numbers and recommended lanes when available.
+- Right-side highway junction panel in landscape navigation.
+
+### Improved
+
+- Expanded nationwide POI search to 988,558 searchable records (+459).
+- Updated nationwide traffic light, speed limit and road hazard data.
+- Refreshed mosque, surau and Quick Stops coverage across Malaysia.
+
+[GitHub history](https://github.com/alanchungRM/lapan-malaysia/commits/main/)
+
+## [1.0.55] — 2026-12-31
+
+More reliable navigation and enhanced security
 
 ### Improved
 
